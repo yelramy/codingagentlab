@@ -20,13 +20,17 @@ html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
   scroll-padding-top: 1rem;
+  /* The room for a scrollbar is kept on short pages too, so that a page does not shift sideways. */
+  scrollbar-gutter: stable;
 }
 
+/* Every page sits in the same frame, so that the header, the footer, and the left edge of
+   the content stay where they are from one page to the next. */
 body {
   display: flex;
   flex-direction: column;
   min-height: 100dvh;
-  max-width: 44rem;
+  max-width: 78rem;
   margin: 0 auto;
   padding: 0 1.25rem;
   background: var(--bg);
@@ -35,13 +39,15 @@ body {
   text-wrap: pretty;
 }
 
-body.wide {
-  max-width: 78rem;
-}
-
 main {
   flex: 1;
   padding: 3.5rem 0 5rem;
+}
+
+/* A page of text keeps lines of a readable length, the same as before the frame was shared.
+   Only pages with wide tables use the whole frame. */
+body:not(.wide) main {
+  max-width: 41.5rem;
 }
 
 a {
