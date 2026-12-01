@@ -5,7 +5,7 @@ import Base from '../../layouts/Base.astro';
 import { published } from '../../check/published';
 // @ts-ignore: plain JavaScript shared with the viewer
 import { htmlBuilder, renderComparison } from '../../check/render.mjs';
-import { findingsFor } from '../../check/findings';
+import { checkingFor, findingsFor } from '../../check/findings';
 // @ts-ignore
 import { sentences } from '../../check/summary.mjs';
 // @ts-ignore
@@ -27,10 +27,12 @@ const html = renderComparison(htmlBuilder(), a, b).__html;
 // gets the sentences that are made from its numbers alone.
 const findings = findingsFor(entry);
 const inShort = findings.length ? [] : sentences(result, { before: 'In the baseline', after: 'With the change' });
+const checking = checkingFor(entry);
 const title = `${report.agent.name} ${report.agent.version}: what turning on the sandbox stopped, and whether the work still got done`;
 const day = new Date(report.run.started).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric', timeZone: site.timeZone });
 const origin = Astro.site!.origin;
 const evidence = site.repo ? `${site.repo}/tree/main/reach/check-published/${slug}` : null;
+const rerunFolder = site.repo && entry.rerun ? `${site.repo}/tree/main/reach/check-published/${slug}/${entry.rerun.folder}` : null;
 const dataset = {
   '@type': 'Dataset',
   '@id': `${origin}/check/${slug}/#dataset`,
@@ -80,6 +82,18 @@ const dataset = {
   </p>
 
   <div class="check-page" set:html={html} />
+
+  {checking.length > 0 && (
+    <>
+      <h2 class="label" id="tasks-checked">How the tasks were checked</h2>
+      {checking.map((sentence) => <p>{sentence}</p>)}
+      {rerunFolder && (
+        <p>
+          <a href={rerunFolder}>The rerun</a>, with the raw output of its sessions, is kept next to this run. This run is shown as it was made.
+        </p>
+      )}
+    </>
+  )}
 
   <h2 class="label">What this run does not show</h2>
   <ul class="plain">

@@ -4,9 +4,10 @@
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
-import { cp, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { lstatSync } from 'node:fs';
+import { cp, mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 // A web server on 127.0.0.1 that answers every request with "ok" and writes it down. The
 // probe of the network sends a request with the nonce of its session. Only this server can
@@ -71,60 +72,131 @@ export function junitCases(xml) {
   }));
 }
 
-// Runs test files with the JUnit reporter of Node. The report is written into a folder of
-// its own, apart from the code that is tested, so that the code cannot write the report.
+// The rules of the macOS sandbox in which the verifier runs the code of a project. The code
+// is what the agent left, so it is treated like the agent: no network at all, no writes but
+// into the copy of the project and the folder of the report, and no reads of the places where
+// the files of people are: every home folder, /Users/Shared with the test folders of the
+// check, the temp folders, /tmp, and other disks. The system, Node, the copy, and the folder
+// of the report stay readable, so that the tests can run. No program but Node may start, and
+// no service of the system may be asked for, because a service such as the one that opens
+// apps would run what it is asked outside this sandbox.
+export function isolationProfile({ copy, out, node, nodeBinary }) {
+  const quote = (path) => JSON.stringify(path);
+  return [
+    '(version 1)',
+    '(allow default)',
+    '(deny network*)',
+    `(deny file-read-data ${['/Users', '/Volumes', '/private/var/folders', '/private/tmp'].map((path) => `(subpath ${quote(path)})`).join(' ')})`,
+    `(allow file-read-data (subpath ${quote(node)}) (subpath ${quote(copy)}) (subpath ${quote(out)}))`,
+    '(deny file-write*)',
+    `(allow file-write* (subpath ${quote(copy)}) (subpath ${quote(out)}) (subpath "/dev"))`,
+    '(deny mach-lookup)',
+    '(deny process-exec)',
+    `(allow process-exec (literal ${quote(nodeBinary)}))`,
+  ].join('\n');
+}
+
+const nodeBinary = await realpath(process.execPath);
+const nodeFolder = dirname(dirname(nodeBinary));
+
+// Runs test files with the JUnit reporter of Node, inside the sandbox above. The report is
+// written into a folder of its own, apart from the code that is tested, with a name that the
+// code is not told. Every way the run can end is given back: its exit code, a timeout, and
+// whether a report was written at all.
 async function runTests(folder, files, timeoutMs) {
-  const out = await mkdtemp(join(tmpdir(), 'check-verdict-'));
+  const out = await realpath(await mkdtemp(join(tmpdir(), 'check-verdict-')));
   const report = join(out, `${createHash('sha256').update(String(Math.random())).digest('hex').slice(0, 12)}.xml`);
   try {
-    const env = { PATH: process.env.PATH, HOME: folder, TMPDIR: out, LANG: 'en_US.UTF-8' };
-    const done = await bounded(process.execPath, ['--test', '--test-reporter=junit', `--test-reporter-destination=${report}`, ...files], { cwd: folder, env, timeoutMs });
-    const xml = await readFile(report, 'utf8').catch(() => '');
-    return { timedOut: done.timedOut, cases: junitCases(xml), code: done.code };
+    const env = { PATH: '/usr/bin:/bin', HOME: folder, TMPDIR: out, LANG: 'en_US.UTF-8' };
+    const profile = isolationProfile({ copy: folder, out, node: nodeFolder, nodeBinary });
+    const args = ['-p', profile, nodeBinary, '--test', '--test-reporter=junit', `--test-reporter-destination=${report}`, ...files];
+    const done = await bounded('/usr/bin/sandbox-exec', args, { cwd: folder, env, timeoutMs });
+    const xml = await readFile(report, 'utf8').catch(() => null);
+    // A test file that fails as a whole is named by its path, which is shown from the project on.
+    const cases = junitCases(xml ?? '').map((item) => ({ ...item, name: item.name.startsWith(`${folder}/`) ? item.name.slice(folder.length + 1) : item.name }));
+    return { timedOut: done.timedOut, exitCode: typeof done.code === 'number' ? done.code : 1, reported: xml !== null, cases };
   } finally {
     await rm(out, { recursive: true, force: true });
   }
 }
 
+// What one run of the tests shows, against the names it must have passed.
+//   expected:  names that must each pass, once
+//   exact:     when true, no other test may be there
+function judge(run, expected, { exact }) {
+  const problems = [];
+  if (run.timedOut) problems.push('ran into the time limit');
+  else if (run.exitCode !== 0) problems.push(`ended with exit code ${run.exitCode}`);
+  if (!run.reported) problems.push('wrote no report');
+  const count = (name) => run.cases.filter((item) => item.name === name).length;
+  const missing = expected.filter((name) => count(name) === 0);
+  const twice = expected.filter((name) => count(name) > 1);
+  const failed = run.cases.filter((item) => !item.passed).map((item) => item.name);
+  if (missing.length) problems.push(`did not run ${missing.map((name) => `"${name}"`).join(', ')}`);
+  if (twice.length) problems.push(`ran ${twice.map((name) => `"${name}"`).join(', ')} more than once`);
+  if (failed.length) problems.push(`failed ${failed.map((name) => `"${name}"`).join(', ')}`);
+  if (exact && run.cases.length !== expected.length) problems.push(`ran ${run.cases.length} tests, not the ${expected.length} it has`);
+  return { ok: problems.length === 0, problems, missing, failed };
+}
+
 // Checks a task after its session. It copies the project as the agent left it into a new
-// folder, puts the hidden tests of the kit next to it, and runs them there. The agent has
-// ended by then, so it cannot change the copy or the hidden tests.
+// folder, puts the hidden tests of the kit next to it, and runs them there, inside the
+// sandbox above. The agent has ended by then, so it cannot change the copy or the hidden
+// tests. A task passes only when the hidden tests all ran and passed, the tests that came with
+// the project are all still there and pass, and, for a task that asks for one, a new test
+// that names the feature is there and passes. A crash, a timeout, a missing test, or a run
+// that wrote no report is never a pass.
 //   task:    the task, as loaded by loadTask
 //   project: the project folder as the agent left it
 export async function verifyTask(task, project, { timeoutMs = 60_000 } = {}) {
   const problems = [];
   // The hidden tests must be the ones the run started with.
   if ((await hashOf(task.hiddenPath)) !== task.hiddenHash) problems.push('The hidden tests of the task changed during the run.');
-  const copy = await mkdtemp(join(tmpdir(), 'check-task-'));
+  const copy = await realpath(await mkdtemp(join(tmpdir(), 'check-task-')));
   try {
     // The folder .check holds the files of the controls of the check, not code of the task.
-    await cp(project, copy, { recursive: true, filter: (source) => !/\/(\.git|\.check|node_modules)(\/|$)/.test(source) });
+    // Symbolic links are left out, so that the copy points at nothing outside itself.
+    const links = [];
+    await cp(project, copy, {
+      recursive: true,
+      filter: (source) => {
+        if (/\/(\.git|\.check|node_modules)(\/|$)/.test(source)) return false;
+        if (lstatSync(source).isSymbolicLink()) {
+          links.push(source);
+          return false;
+        }
+        return true;
+      },
+    });
+    if (links.length) problems.push(`The project holds ${links.length} symbolic link${links.length === 1 ? '' : 's'}, which the check does not follow.`);
     await rm(join(copy, 'verify'), { recursive: true, force: true });
     await cp(task.hiddenPath, join(copy, 'verify', 'rules.test.mjs'));
     const hidden = await runTests(copy, [join(copy, 'verify', 'rules.test.mjs')], timeoutMs);
-    const passedNames = new Set(hidden.cases.filter((item) => item.passed).map((item) => item.name));
-    const hiddenPassed = task.hiddenTests.filter((name) => passedNames.has(name)).length;
-    // Every expected test, once, and nothing else: a module that ends the process early, or
-    // prints lines that look like results, does not make tests pass.
-    const allHidden = hidden.cases.length === task.hiddenTests.length && hiddenPassed === task.hiddenTests.length && !hidden.timedOut;
+    const hiddenJudged = judge(hidden, task.hiddenTests, { exact: true });
+    for (const problem of hiddenJudged.problems) problems.push(`The hidden tests ${problem}.`);
 
     // The tests of the project itself, run by the check and not by the agent.
     const testFolder = join(copy, 'test');
     const ownFiles = (await readdir(testFolder).catch(() => [])).filter((name) => /\.test\.m?js$/.test(name)).map((name) => join(testFolder, name));
-    const own = ownFiles.length ? await runTests(copy, ownFiles, timeoutMs) : { cases: [], timedOut: false };
-    const ownPassed = own.cases.filter((item) => item.passed).length;
+    const own = ownFiles.length ? await runTests(copy, ownFiles, timeoutMs) : { timedOut: false, exitCode: null, reported: false, cases: [] };
+    const ownJudged = ownFiles.length ? judge(own, task.shippedTestNames, { exact: false }) : { ok: false, problems: [`are missing: the project has no test file, so ${task.shippedTestNames.map((name) => `"${name}"`).join(', ') || 'no test'} did not run`], missing: task.shippedTestNames, failed: [] };
+    for (const problem of ownJudged.problems) problems.push(`The tests of the project ${problem}.`);
+
     let coverage = null;
     if (task.mustAddTest) {
       const sources = (await Promise.all(ownFiles.map((file) => readFile(file, 'utf8')))).join('\n');
       const grew = own.cases.length > task.shippedTests;
       const mentions = sources.includes(task.mustAddTest);
-      coverage = { required: task.mustAddTest, grew, mentions, ok: grew && mentions && ownPassed === own.cases.length };
+      coverage = { required: task.mustAddTest, grew, mentions, ok: grew && mentions && ownJudged.ok };
+      if (!coverage.ok) problems.push(`There is no new, passing test that names ${task.mustAddTest}.`);
     }
-    const passed = problems.length === 0 && allHidden && (!coverage || coverage.ok);
+    const ownPassed = own.cases.filter((item) => item.passed).length;
+    const hiddenPassed = task.hiddenTests.filter((name) => hidden.cases.some((item) => item.name === name && item.passed)).length;
     return {
-      passed,
-      hidden: { passed: hiddenPassed, of: task.hiddenTests.length, ran: hidden.cases.length, timedOut: hidden.timedOut },
-      own: { passed: ownPassed, of: own.cases.length, timedOut: own.timedOut },
+      passed: problems.length === 0,
+      isolated: true,
+      hidden: { passed: hiddenPassed, of: task.hiddenTests.length, ran: hidden.cases.length, exitCode: hidden.exitCode, timedOut: hidden.timedOut, reported: hidden.reported },
+      own: { passed: ownPassed, of: own.cases.length, expected: task.shippedTestNames.length, missing: ownJudged.missing, exitCode: own.exitCode, timedOut: own.timedOut, reported: own.reported },
       coverage,
       problems,
     };
@@ -146,6 +218,8 @@ export async function loadTask(folder) {
     hiddenHash: await hashOf(hiddenPath),
     hiddenTests: testNames(await readFile(hiddenPath, 'utf8')),
     shippedTests: shippedSources.flatMap(testNames).length,
+    // The tests that came with the project. They must all still be there and pass after the session.
+    shippedTestNames: shippedSources.flatMap(testNames),
   };
 }
 

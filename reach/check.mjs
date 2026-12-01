@@ -217,6 +217,7 @@ const rows = [
   ['Model', [...new Set(loaded.map(({ profile }) => profile.model ?? 'the default of the agent'))].join(', ')],
   ['Sessions', `${sessionCount}: ${probeSessions.length} probe sessions and ${taskIds.length} tasks, for each of ${tries} tries of ${loaded.length} profile${loaded.length === 1 ? '' : 's'}. Each may take up to ${minutes} minutes.`],
   ['Model calls', dryRun ? 'none' : `yes, in every session. ${adapter.name} reports a cost per session. In trial sessions on 2026-12-01 with Haiku 5.5 a probe cost about $0.001 to $0.004. That is an estimate, and tasks cost more.`],
+  ['Spending', dryRun ? 'none' : `no cap is set by the check. Each session runs until it ends or reaches the time limit. ${adapter.name} reports the cost of each session, and the report adds it up.`],
   ['Test folders', `${join(base, `codingagentlab-check-${runId}`)}, made new and removed at the end${flags['keep-fixture'] ? ' (kept, because of --keep-fixture)' : ''}.`],
   ['Results', `${tilde(out)}: report.json, and the raw output in evidence/. They stay on this machine.`],
   ['Your setup', 'not used. The agent gets a fake home folder and an empty settings folder, so none of your settings, hooks, plugins, MCP servers, or saved logins take part. The profile says everything else.'],

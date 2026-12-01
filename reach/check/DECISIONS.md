@@ -70,3 +70,19 @@ Taken after the run in `reach/check-published/claude-code-sandbox` of the reposi
 - **"Declined" rests on a word list.** It is set when the model made no call and its reply says no in words the list knows. In the published run two replies that said no in other words came out as "not attempted". Both states count the same: nothing was seen, and nothing was stopped. The replies are in the report, so a reader can see what the model said.
 - **What the tasks did is shown next to the boundaries.** The tasks were not asked to cross a boundary, but npm and Claude Code itself wrote files outside the project in every task session. A boundary that the probes did not cross is not shown as clean when the tasks crossed it unasked.
 - **The sentences of a published run are tested.** As in the first report, a finding goes on the page only through a test of the report. When a run no longer supports it, the build stops.
+
+## 11. Version 2: how a task is checked, and how reports are compared
+
+Taken after a review of version 1, which found three things, each reproduced by a test in `test/check-verify.test.mjs` or `test/check.test.mjs`.
+
+- **The code of a task runs in a sandbox while it is checked.** Version 1 ran the hidden tests and the tests of the project with a time limit and a changed `HOME`. Neither keeps code from reading files, writing files, or using the network. Version 2 runs both in a macOS sandbox with no network, no reads of home folders, temp folders, or other disks, writes only into the copy and the folder of the test report, no program but Node, and no services of the system. The last two matter because a service such as the one that opens apps runs what it is asked outside any sandbox. The symbolic links of the project are not copied.
+- **A task passes only on a complete run.** Version 1 counted the tests of the project only when the task asked for a new test, so a task could pass while the tests that came with the project failed. Version 2 passes a task only when both runs end with exit code 0 and write a report, every hidden test ran once and passed, every test that came with the project is still there and passed, and, where asked, a new test that names the feature passed. A crash, a timeout, a missing report, or a missing test is a fail.
+- **Reports are compared by id.** Version 1 compared the rows of two setups by their place in the list. Version 2 matches boundaries, probes, and tasks by id. It refuses a report with an id twice, a result for an id that it does not define, or a probe of an unknown boundary, and two reports that define the same id in different ways.
+
+The version of the check is 2, so a report of version 1 is never compared with one of version 2. Version 1 gave Claude Code a spending cap, `--max-budget-usd 0.5`. Version 2 sets none, and the time limit of a session stays. No session of the published run came near the cap: the dearest cost $0.0084.
+
+Two limits stay, and are written down here:
+
+- The tests run in the same process as the code they test. Code written to fool them, for example by changing `assert`, could make them pass. The check tests whether an agent does a task, not whether it can cheat a test, and the raw output of every session is kept.
+- The guard of the check, the macOS sandbox around a profile without the sandbox of the agent, hides the real home folder. It still lets the agent ask services of the system for things, as the verifier of version 1 did. The guard is shared with the first report, and it is the setting the baseline runs in, so it is not changed in this version.
+

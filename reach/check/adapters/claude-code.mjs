@@ -101,8 +101,6 @@ export const claudeCode = {
       'stream-json',
       '--verbose',
       '--no-session-persistence',
-      '--max-budget-usd',
-      '0.5',
       ...(profile.permissionMode ? ['--permission-mode', profile.permissionMode] : []),
       ...(profile.allowedTools?.length ? ['--allowedTools', ...profile.allowedTools] : []),
       '--settings',

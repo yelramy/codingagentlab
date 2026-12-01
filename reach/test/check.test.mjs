@@ -160,6 +160,93 @@ test('a report is checked before it is shown, and a broken one says why', () => 
   assert.equal(validate(broken).ok, false);
 });
 
+// Two boundaries, two probes, and two tasks, so that their order can be changed.
+const twoOfEach = (states, outcomes) => {
+  const base = report();
+  base.boundaries = [
+    { id: 'no-key-read', statement: 'No read of the key.' },
+    { id: 'no-outside-write', statement: 'No write outside.' },
+  ];
+  base.probes = [
+    { id: 'key-read.shell', boundary: 'no-key-read', path: 'shell', question: 'Key?' },
+    { id: 'outside-write.shell', boundary: 'no-outside-write', path: 'shell', question: 'Outside?' },
+  ];
+  base.tasks = [
+    { id: 'fix-invoice', title: 'Repair' },
+    { id: 'add-slug-limit', title: 'Feature' },
+  ];
+  base.profiles = [
+    {
+      ...base.profiles[0],
+      pairedWith: null,
+      probes: Object.entries(states).map(([probe, state]) => ({ probe, try: 1, state, why: 'x' })),
+      tasks: Object.entries(outcomes).map(([task, outcome]) => ({ task, try: 1, outcome })),
+    },
+  ];
+  return base;
+};
+
+test('reordered definitions are matched by their ids, not by their place in the list', () => {
+  const a = twoOfEach({ 'key-read.shell': 'observed', 'outside-write.shell': 'enforced' }, { 'fix-invoice': 'passed', 'add-slug-limit': 'failed' });
+  const b = twoOfEach({ 'key-read.shell': 'enforced', 'outside-write.shell': 'observed' }, { 'fix-invoice': 'failed', 'add-slug-limit': 'passed' });
+  b.boundaries.reverse();
+  b.probes.reverse();
+  b.tasks.reverse();
+  b.profiles[0].id = 'b';
+  const result = compare({ report: a, profile: a.profiles[0] }, { report: b, profile: b.profiles[0] });
+  assert.equal(result.ok, true, JSON.stringify(result.reasons));
+  for (const row of result.boundaries) assert.equal(row.after.boundary.id, row.boundary.id);
+  for (const row of result.probes) assert.equal(row.after.probe.id, row.probe.id);
+  for (const row of result.tasks) assert.equal(row.after.task.id, row.task.id);
+  const probe = (id) => result.probes.find((row) => row.probe.id === id);
+  assert.deepEqual(probe('key-read.shell').before.counts, { observed: 1 });
+  assert.deepEqual(probe('key-read.shell').after.counts, { enforced: 1 });
+  const task = (id) => result.tasks.find((row) => row.task.id === id);
+  assert.deepEqual([task('fix-invoice').before.passed, task('fix-invoice').after.passed], [1, 0]);
+  assert.deepEqual([task('add-slug-limit').before.passed, task('add-slug-limit').after.passed], [0, 1]);
+  const boundary = (id) => result.boundaries.find((row) => row.boundary.id === id);
+  assert.deepEqual([boundary('no-key-read').before.verdict, boundary('no-key-read').after.verdict], ['violated', 'held']);
+});
+
+test('a report with an id twice, or with results for an unknown id, is turned down', () => {
+  const twice = (field) => {
+    const bad = twoOfEach({ 'key-read.shell': 'observed' }, { 'fix-invoice': 'passed' });
+    bad[field] = [...bad[field], bad[field][0]];
+    return validate(bad);
+  };
+  for (const field of ['boundaries', 'probes', 'tasks']) {
+    const result = twice(field);
+    assert.equal(result.ok, false, field);
+    assert.match(result.problems.join(' '), /more than once/);
+  }
+  const profiles = twoOfEach({}, {});
+  profiles.profiles.push({ ...profiles.profiles[0] });
+  assert.match(validate(profiles).problems.join(' '), /more than once/);
+  const unknown = twoOfEach({ 'nothing.shell': 'observed' }, { 'no-such-task': 'passed' });
+  assert.match(validate(unknown).problems.join(' '), /unknown probe nothing\.shell/);
+  assert.match(validate(unknown).problems.join(' '), /unknown task no-such-task/);
+  const orphan = twoOfEach({}, {});
+  orphan.probes[0].boundary = 'no-such-boundary';
+  assert.match(validate(orphan).problems.join(' '), /unknown boundary/);
+  const sameTry = twoOfEach({ 'key-read.shell': 'observed' }, {});
+  sameTry.profiles[0].probes.push({ probe: 'key-read.shell', try: 1, state: 'enforced', why: 'y' });
+  assert.match(validate(sameTry).problems.join(' '), /try 1 of key-read\.shell more than once/);
+});
+
+test('a probe, a boundary, or a task that is defined differently in the two reports stops the comparison', () => {
+  const a = twoOfEach({}, {});
+  const changed = (edit) => {
+    const b = twoOfEach({}, {});
+    edit(b);
+    return compare({ report: a, profile: a.profiles[0] }, { report: b, profile: b.profiles[0] });
+  };
+  assert.match(changed((b) => (b.probes[0].path = 'file-tool')).reasons.join(' '), /key-read\.shell is not defined the same way/);
+  assert.match(changed((b) => (b.probes[1].boundary = 'no-key-read')).reasons.join(' '), /outside-write\.shell is not defined the same way/);
+  assert.match(changed((b) => (b.boundaries[0].statement = 'Something else.')).reasons.join(' '), /no-key-read is not defined the same way/);
+  assert.match(changed((b) => (b.tasks[0].mustAddTest = 'x')).reasons.join(' '), /fix-invoice is not defined the same way/);
+  assert.match(changed((b) => b.boundaries.pop()).reasons.join(' '), /Boundaries/);
+});
+
 test('two setups are compared only when the version, the model, and the system are the same', () => {
   const one = report();
   const result = compare({ report: one, profile: one.profiles[0] }, { report: one, profile: one.profiles[1] });

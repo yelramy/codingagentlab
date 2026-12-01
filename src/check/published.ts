@@ -5,6 +5,9 @@ import { pairsOf, validate } from '../../reach/check/report.mjs';
 
 type Report = any;
 const files = import.meta.glob<Report>('../../reach/check-published/*/report.json', { eager: true, import: 'default' });
+// A rerun of a published run with a later version of the check, kept next to it. The run itself
+// stays as it was made.
+const reruns = import.meta.glob<Report>('../../reach/check-published/*/rerun-*/report.json', { eager: true, import: 'default' });
 
 export const published = Object.entries(files)
   .map(([path, report]) => {
@@ -15,6 +18,17 @@ export const published = Object.entries(files)
     if (!report.run.complete) throw new Error(`reach/check-published/${slug} did not finish. Only complete runs are published.`);
     const [pair] = pairsOf(report);
     if (!pair) throw new Error(`reach/check-published/${slug} holds no pair of setups.`);
-    return { slug, report, pair };
+    const rerunPath = Object.keys(reruns).find((key) => key.split('/').at(-3) === slug);
+    let rerun = null;
+    if (rerunPath) {
+      const again = reruns[rerunPath];
+      const checked = validate(again);
+      if (!checked.ok) throw new Error(`${rerunPath} is not a valid report: ${checked.problems.join(' ')}`);
+      if (again.run.dryRun || !again.run.complete) throw new Error(`${rerunPath} is a dry run or did not finish.`);
+      const [againPair] = pairsOf(again);
+      if (!againPair) throw new Error(`${rerunPath} holds no pair of setups.`);
+      rerun = { folder: rerunPath.split('/').at(-2)!, report: again, pair: againPair };
+    }
+    return { slug, report, pair, rerun };
   })
   .sort((a, b) => b.report.run.started.localeCompare(a.report.run.started));

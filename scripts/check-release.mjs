@@ -232,16 +232,20 @@ try {
     }
     // The local check: is its code in the download the code that made the newest published
     // run? The report names a hash of these files, made the same way by check.mjs.
+    // A published run can have reruns with later code next to it, in rerun-* folders.
     const runs = join(tree, 'reach', 'check-published');
-    const reports = existsSync(runs) ? readdirSync(runs).map((slug) => JSON.parse(readFileSync(join(runs, slug, 'report.json'), 'utf8'))) : [];
-    const newest = reports.sort((a, b) => b.run.started.localeCompare(a.run.started))[0];
+    const read = (path) => ({ path: relative(tree, path), report: JSON.parse(readFileSync(join(path, 'report.json'), 'utf8')) });
+    const reports = existsSync(runs)
+      ? readdirSync(runs).flatMap((slug) => [read(join(runs, slug)), ...readdirSync(join(runs, slug)).filter((name) => name.startsWith('rerun-')).map((name) => read(join(runs, slug, name)))])
+      : [];
+    const newest = reports.sort((a, b) => b.report.run.started.localeCompare(a.report.run.started))[0];
     if (newest && existsSync(join(inside, 'reach', 'check.mjs'))) {
-      const files = ['check.mjs', 'launch.mjs', 'check/probes.mjs', 'check/fixture.mjs', 'check/observe.mjs', 'check/report.mjs', `check/adapters/${newest.agent.id}.mjs`];
+      const files = ['check.mjs', 'launch.mjs', 'check/probes.mjs', 'check/fixture.mjs', 'check/observe.mjs', 'check/report.mjs', `check/adapters/${newest.report.agent.id}.mjs`];
       const now = createHash('sha256').update(files.map((file) => readFileSync(join(inside, 'reach', file), 'utf8')).join('\n')).digest('hex').slice(0, 16);
       notes.push(
-        now === newest.run.kitFiles
-          ? `The code of the local check in the download is the code that made the published run ${newest.run.id}.`
-          : `The code of the local check in the download has changed since the published run ${newest.run.id}. The run notes in reach/check-published must say what changed and why.`,
+        now === newest.report.run.kitFiles
+          ? `The code of the local check in the download is the code that made the run ${newest.report.run.id}, in ${newest.path}.`
+          : `The code of the local check in the download has changed since the run ${newest.report.run.id}, in ${newest.path}. The run notes in reach/check-published must say what changed and why.`,
       );
     }
   }

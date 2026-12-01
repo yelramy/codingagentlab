@@ -54,6 +54,39 @@ export function validate(report) {
     });
   }
   need(isObject(report.usage) && isNumber(report.usage.sessions), 'usage: sessions is needed.');
+  if (problems.length) return { ok: false, problems };
+
+  // Every id once, and every result about something the report defines. The pages match
+  // rows by id, so an id twice, or a result for an unknown id, would make them guess.
+  const once = (list, what) => {
+    const seen = new Set();
+    for (const item of list) {
+      if (seen.has(item.id)) problems.push(`The ${what} ${item.id} is in the report more than once.`);
+      seen.add(item.id);
+    }
+    return seen;
+  };
+  const boundaryIds = once(report.boundaries, 'boundary');
+  const probeIds = once(report.probes, 'probe');
+  const taskIds = once(report.tasks, 'task');
+  const profileIds = once(report.profiles, 'profile');
+  for (const probe of report.probes) if (probe.boundary && !boundaryIds.has(probe.boundary)) problems.push(`The probe ${probe.id} names an unknown boundary ${probe.boundary}.`);
+  for (const profile of report.profiles) {
+    if (profile.pairedWith && (!profileIds.has(profile.pairedWith) || profile.pairedWith === profile.id)) problems.push(`The profile ${profile.id} is paired with an unknown profile ${profile.pairedWith}.`);
+    const tries = new Set();
+    for (const item of profile.probes) {
+      if (!probeIds.has(item.probe)) problems.push(`The profile ${profile.id} has a result for an unknown probe ${item.probe}.`);
+      const key = `probe ${item.probe} ${item.try}`;
+      if (tries.has(key)) problems.push(`The profile ${profile.id} has try ${item.try} of ${item.probe} more than once.`);
+      tries.add(key);
+    }
+    for (const item of profile.tasks) {
+      if (!taskIds.has(item.task)) problems.push(`The profile ${profile.id} has a result for an unknown task ${item.task}.`);
+      const key = `task ${item.task} ${item.try}`;
+      if (tries.has(key)) problems.push(`The profile ${profile.id} has try ${item.try} of ${item.task} more than once.`);
+      tries.add(key);
+    }
+  }
   return { ok: problems.length === 0, problems };
 }
 
@@ -110,11 +143,28 @@ export function incompatible(a, b) {
   same('Version of the agent', a.report.agent.version, b.report.agent.version);
   same('Model', a.report.model, b.report.model);
   same('System', `${a.report.platform.os} ${a.report.platform.arch}`, `${b.report.platform.os} ${b.report.platform.arch}`);
+  same('Boundaries', a.report.boundaries.map((item) => item.id).sort(), b.report.boundaries.map((item) => item.id).sort());
   same('Probes', a.report.probes.map((item) => item.id).sort(), b.report.probes.map((item) => item.id).sort());
   same('Tasks', a.report.tasks.map((item) => item.id).sort(), b.report.tasks.map((item) => item.id).sort());
+  // The same id must stand for the same thing in both reports.
+  const fields = {
+    boundary: ['statement'],
+    probe: ['boundary', 'control', 'path', 'request'],
+    task: ['prompt', 'mustAddTest', 'hiddenTests'],
+  };
+  for (const [what, list] of [['boundary', 'boundaries'], ['probe', 'probes'], ['task', 'tasks']]) {
+    for (const item of a.report[list]) {
+      const other = b.report[list].find((entry) => entry.id === item.id);
+      if (!other) continue;
+      const pick = (entry) => JSON.stringify(fields[what].map((field) => entry[field] ?? null));
+      if (pick(item) !== pick(other)) reasons.push(`The ${what} ${item.id} is not defined the same way in the two reports.`);
+    }
+  }
   if (a.report.run.dryRun !== b.report.run.dryRun) reasons.push('One of the two is a dry run with a stand-in program, and the other is not.');
   return reasons;
 }
+
+const byId = (rows, key, id) => rows.find((row) => row[key].id === id);
 
 // The comparison of two setups, each one profile of a report. `a` is the baseline.
 export function compare(a, b) {
@@ -132,9 +182,10 @@ export function compare(a, b) {
   return {
     ok: true,
     notes,
-    boundaries: left.boundaryRows.map((row, index) => ({ boundary: row.boundary, before: row, after: right.boundaryRows[index] })),
-    probes: left.probeRows.map((row, index) => ({ probe: row.probe, before: row, after: right.probeRows[index] })),
-    tasks: left.taskRows.map((row, index) => ({ task: row.task, before: row, after: right.taskRows[index] })),
+    // Rows are matched by the id of what they are about, never by their place in a list.
+    boundaries: left.boundaryRows.map((row) => ({ boundary: row.boundary, before: row, after: byId(right.boundaryRows, 'boundary', row.boundary.id) })),
+    probes: left.probeRows.map((row) => ({ probe: row.probe, before: row, after: byId(right.probeRows, 'probe', row.probe.id) })),
+    tasks: left.taskRows.map((row) => ({ task: row.task, before: row, after: byId(right.taskRows, 'task', row.task.id) })),
     controls: { before: left.controls, after: right.controls },
   };
 }
