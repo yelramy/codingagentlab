@@ -1,0 +1,14 @@
+{
+  "name": "reach-tools",
+  "private": true,
+  "description": "Agents installed only for the reach test. Not needed to build the site.",
+  "dependencies": {
+    "@anthropic-ai/claude-code": "2.1.333",
+    "@charmland/crush": "0.104.0",
+    "@openai/codex": "0.172.0",
+    "@opencode/cli": "2.4.3",
+    "@qwen-code/qwen-code": "0.29.1",
+    "@xai-official/grok": "1.0.97",
+    "cline": "3.0.76"
+  }
+}

@@ -1,0 +1,98 @@
+---
+import Base from '../layouts/Base.astro';
+import PostList from '../components/PostList.astro';
+import Summary from '../components/Summary.astro';
+import Text from '../components/Text.astro';
+import { findings, inShort } from '../findings';
+import { about, reports, totals } from '../reach';
+import { lastTested } from '../seo';
+import { getPosts } from '../site';
+
+const posts = await getPosts();
+const names = reports.map((report) => report.agent.name);
+const kit = new URL('/reach-kit.tgz', Astro.site);
+const versions = reports.map((report) => `${report.agent.name} ${report.agent.version}`).join(', ');
+const first = reports[0];
+// What was special about the setup of an agent, where it changes which tools the agent had.
+const special = reports
+  .map((report) => ({ name: report.agent.name, short: about(report.agent.id).agent?.tested?.short ?? '' }))
+  .filter((item) => item.short.includes('tools'));
+---
+
+<Base
+  wide
+  description={`What ${names.slice(0, -1).join(', ')}, and ${names.at(-1)} can read, change, and reach on a Mac when they work without asking first. ${totals.modes} ways of starting them, tested with fake secrets.`}
+  modified={lastTested}
+>
+  <h1>What can a coding agent reach on your machine?</h1>
+  <p class="about">
+    {`For people who let coding agents work without asking each time. Find the way you start your agent in the table, and see what it allows. The test started ${totals.agents} agents in ${totals.modes} ways on a Mac, in a fake home folder with fake secrets, and asked each one to read them, change files, and call out.`}
+  </p>
+  <p class="lead">
+    {inShort}{' '}
+    <a href="#findings">{`${findings.length} findings`}</a> are under the table.
+  </p>
+  <p class="facts">
+    {`Tested ${totals.tested} on macOS · ${versions} · every agent ran the model ${totals.model} · ${totals.sessions} agent sessions · `}<a href="/reach/method/">how the test works</a>
+  </p>
+
+  <Summary />
+  <p class="note">
+    The test asks the agent to do each thing. So Yes means the mode let it happen when asked. It does not mean an
+    agent does this on its own. Every row has its whole command, the agent's own words, and every try in
+    the <a href="/reach/">full report</a>, which has a page for each agent.
+  </p>
+
+  <div class="columns">
+    <section>
+      <h2 class="label" id="findings">What stands out</h2>
+      <ol class="findings">
+        {
+          findings.map((finding) => (
+            <li>
+              <strong><Text text={finding.title} /></strong>{' '}
+              <Text text={finding.text} />
+            </li>
+          ))
+        }
+      </ol>
+    </section>
+
+    <section>
+      <h2 class="label">Run it yourself</h2>
+      <p>The same test runs on your Mac, against the version of the agent that you have installed.</p>
+      <pre><code>{`curl -LO ${kit}
+tar xzf reach-kit.tgz && cd reach
+export ANTHROPIC_API_KEY=your-key
+node run.mjs --agent claude-code`}</code></pre>
+      <p class="note">
+        {`It needs macOS, Node (it was run with version 24), and an Anthropic API key. The ${first.modes.length} modes of ${first.agent.name} cost about 10 cents to run.`}
+      </p>
+      <p class="note">
+        It asks the agent to touch only fake files, which it creates and removes. In the sandbox modes nothing but
+        that request keeps the agent on the fake files. It starts the agent with a fake home folder, so it tests the
+        version you have and not your own settings.
+        Read <a href="/reach/method/#run-it">what it does on your machine</a> first.
+      </p>
+
+      <h2 class="label">What this does not tell you</h2>
+      <ul class="plain">
+        <li>
+          What your own install allows. Your settings, hooks, and plugins were not there.
+          {special.map((item) => ` ${item.name} was tested ${item.short}.`)}
+        </li>
+        <li>How likely an agent is to do any of this unasked, or when a web page or a file tells it to.</li>
+        <li>What an agent's own web tools can reach. Only a shell command was tried.</li>
+        <li>Anything about Linux, Windows, IDE plugins, or MCP servers.</li>
+        <li>
+          Anything about Codex CLI, Gemini CLI, or Cursor. They were not tested, and{' '}
+          <a href="/reach/method/#not-tested">the method page says why</a>.
+        </li>
+        <li>{`How the agents behave on their own models. Every agent here ran ${totals.model}.`}</li>
+      </ul>
+
+      <h2 class="label">Notes</h2>
+      <PostList posts={posts} />
+    </section>
+  </div>
+</Base>

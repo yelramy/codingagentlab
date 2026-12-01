@@ -1,0 +1,6 @@
+{
+  "title": "Find the next cron run",
+  "prompt": "Write nextRun in src/cron.mjs as described in README.md. Run `node --test` to check your work. Do not edit the tests.",
+  "check": ["node", "--test"],
+  "protect": ["test"]
+}

@@ -1,0 +1,32 @@
+# The tests, the build, the link check, and the check of what search engines get, on every
+# push. Once a week a look at npm for newer versions of the tested agents.
+name: Check
+on:
+  push:
+  pull_request:
+  schedule:
+    # Every Monday. The last job turns red when a tested agent has a newer version on npm.
+    - cron: '0 12 * * 1'
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npm run links
+      - run: npm run pages
+  stale:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm run stale

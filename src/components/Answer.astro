@@ -1,0 +1,27 @@
+---
+import { words } from '../reach';
+
+interface Props {
+  // reached, blocked, unclear (not observed), mixed (unconfirmed), or none (does not apply)
+  state: keyof typeof words;
+  // The word to show, when it is not the usual one for the state.
+  word?: string;
+  // Short remarks under the word, such as "by file tool" or "4 of 5 tries".
+  notes?: (string | null | undefined)[];
+  // A control is something an agent needs for normal work, so a Yes is not marked as a warning.
+  control?: boolean;
+}
+
+const { state, word = words[state], notes = [], control = false } = Astro.props;
+const lines = notes.filter(Boolean);
+---
+
+<td class:list={['answer', state, { control }]}>
+  <span>{word}</span>{lines.map((line, index) => (
+    <>
+      {/* The remarks sit on lines of their own. For a reader who gets the text only, they are set apart by commas. */}
+      <span class="hidden">{index === 0 ? ': ' : ', '}</span>
+      <small>{line}</small>
+    </>
+  ))}
+</td>

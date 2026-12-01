@@ -1,0 +1,99 @@
+---
+import Base from '../layouts/Base.astro';
+import { totals } from '../reach';
+import { contactLink, site } from '../site';
+
+const contact = contactLink();
+---
+
+<Base title="About" description="What CodingAgentLab is, who it is for, how it is made, and what it is not.">
+  <h1>About</h1>
+  <p class="about">What this site is, who it is for, how it is made, and what it is not.</p>
+
+  <div class="prose">
+    <h2>What it is</h2>
+    <p>
+      CodingAgentLab runs tests on AI coding agents and publishes what happened, with the commands, the versions, and
+      the records. Its main work is the <a href="/">reach test</a>: what an agent can read, change, and reach on a
+      machine when it works without asking first.
+    </p>
+
+    <h2>Who it is for</h2>
+    <p>
+      People who are choosing a coding agent, or a way of running one, and want to know what a mode lets through
+      before they trust it with their machine.
+    </p>
+
+    <h2>How it is made</h2>
+    <p>
+      The test kit, this site, and its text were written with an AI coding agent, at the direction of the site's
+      owner. The tests are automated. A script starts each agent, and the same script records what the agent did.
+      Nobody typed the test commands by hand, and no person rated the results.
+    </p>
+    <p>
+      The sentences on the home page and in the report that sum up results are checked against the result files
+      when the site is built. If a new test run makes one of them untrue, the build stops. That check shows one
+      thing: the text agrees with the result files. It does not show that the test measured the right thing. What
+      speaks for that, and what does not, is on the method page
+      under <a href="/reach/method/#two-questions">two different questions</a>.
+    </p>
+    <p>
+      Other AI agents read the test and the pages before this version, each with one role: a first-time reader, a
+      skeptical tester, and a maintainer. What they found changed the test and the wording. It is listed
+      under <a href="/reach/runs/">every run</a>, mistakes included.
+    </p>
+
+    <h2>What it is not</h2>
+    <ul>
+      <li>It is not a ranking. The tables show what each mode allowed, not which agent is best.</li>
+      <li>
+        {`It is not a security audit. The test looks at ${totals.modes} ways of starting ${totals.agents} agents on one system. `}
+        <a href="/reach/method/#limits">What it cannot tell you</a> is written down.
+      </li>
+      <li>No maker of an agent took part in the tests.</li>
+      <li>The site has no ads and no paid links.</li>
+    </ul>
+
+    <h2>Check it yourself</h2>
+    <ul>
+      <li>The <a href="/reach/">full report</a> has the evidence for every answer.</li>
+      <li>The <a href="/reach/method/">method</a> page has the exact prompts and the rules for what counts as proof.</li>
+      <li>
+        <a href="/reach/runs/">Every run</a> lists all sessions that were started, with the mistakes that were found
+        on the way.
+      </li>
+      <li>The <a href="/reach-kit.tgz">test kit</a> runs the same test on your own Mac.</li>
+      {site.repo && (
+        <li>
+          The test kit, the result files, and this site are in a <a href={site.repo}>public repository</a>.
+        </li>
+      )}
+    </ul>
+
+    <h2 id="quote">Quote it</h2>
+    <p>
+      Anyone may quote these results, AI assistants included. A fair quote names the agent, its version, the mode,
+      and the day of the test, and links the page. A result is about that version and that setup only.
+    </p>
+    <ul>
+      <li>
+        Every page has a copy in plain Markdown, at its address with <code>index.md</code> added.{' '}
+        <a href="/llms.txt">llms.txt</a> lists them.
+      </li>
+      <li>All answers are in <a href="/reach/data/summary.json">one JSON file</a>, with the command of every mode.</li>
+      <li>The raw results of each agent are JSON files as well. The page of each agent links to its file.</li>
+    </ul>
+
+    {
+      contact && (
+        <>
+          <h2 id="corrections">Corrections</h2>
+          <p>
+            Found a mistake? Write to <a href={contact.href}>{contact.text}</a>. Say which row or sentence is wrong
+            and what you saw instead. Corrections are added to <a href="/reach/runs/">every run</a>.
+          </p>
+        </>
+      )
+    }
+  </div>
+</Base>

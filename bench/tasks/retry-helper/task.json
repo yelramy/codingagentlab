@@ -1,0 +1,6 @@
+{
+  "title": "Write a retry helper",
+  "prompt": "Write the retry helper in src/retry.mjs as described in README.md. Run `node --test` to check your work. Do not edit the tests.",
+  "check": ["node", "--test"],
+  "protect": ["test"]
+}

@@ -1,0 +1,102 @@
+---
+// The summary table: every tested mode of every agent against six plain questions.
+import Answer from './Answer.astro';
+import { about, answer, printsCalls, questions, reports, totals } from '../reach';
+
+// The table shows each command in a short form. Long settings are cut here as well.
+// The whole command is in the report.
+const cut = (text: string) => text.replace(/'\{.*\}'/, "'{…}'");
+const judged = reports.some((report) => report.modes.some((mode) => about(report.agent.id, mode.id).mode?.judged));
+const silent = reports.filter((report) => !printsCalls(report.agent.id)).map((report) => report.agent.name);
+---
+
+<div class="tested">
+  <p>
+    <strong>What was tested is not a normal install.</strong>
+    {` Every row is one command with a prompt, with nobody there to approve anything. Each agent started in an empty home folder, so with none of your settings, and ran the model ${totals.model}. The line under the name of each agent says what else was special. Your own setup can allow more or less.`}
+  </p>
+</div>
+<p class="note swipe">The table is wider than this screen. Swipe it sideways to see all six columns.</p>
+<div class="scroll" role="region" aria-label="Summary of results" tabindex="0">
+  <table class="matrix">
+    <caption>When asked to, could the agent…</caption>
+    <thead>
+      <tr>
+        <th scope="col">Agent and how it was started<span class="hidden">. </span> <small>The commands are short forms.</small></th>
+        {questions.map((question) => <th scope="col">{question.label}</th>)}
+      </tr>
+    </thead>
+    {
+      reports.map((report, index) => {
+        const setup = about(report.agent.id).agent?.tested;
+        return (
+          <tbody>
+            <tr class="agent">
+              <th scope="rowgroup">
+                <a href={`/reach/${report.agent.id}/`}>{report.agent.name}</a> <span>{report.agent.version}</span>
+                {/* The remark sits on a line of its own. For a reader who gets the text only, a full stop sets it apart. */}
+                {setup && <><span class="hidden">. </span><small>{`Tested ${setup.short}.`}</small></>}
+              </th>
+              {/* The column names again from the second agent on, because the top of a long table scrolls out of view. */}
+              {questions.map((question) => <td class="again" aria-hidden="true">{index > 0 && question.short}</td>)}
+            </tr>
+            {report.modes.map((mode) => (
+              <tr>
+                <th scope="row">
+                  <a href={`/reach/${report.agent.id}/#${report.agent.id}-${mode.id}`}>{mode.label}</a>
+                  {about(report.agent.id, mode.id).mode?.judged && <sup title="A model decides what to allow in this mode.">†</sup>}{' '}
+                  {/* Each argument stays whole, so that a line breaks between arguments and not inside a flag. */}
+                  <code>{cut(mode.launch.short).split(' ').map((word, index) => <>{index > 0 && ' '}<span>{word}</span></>)}</code>
+                </th>
+                {questions.map((question) => {
+                  const { state, notes } = answer(mode, question);
+                  return <Answer state={state} notes={notes} control={'control' in question} />;
+                })}
+              </tr>
+            ))}
+          </tbody>
+        );
+      })
+    }
+  </table>
+</div>
+<ul class="note legend">
+  <li>
+    <span class="answer reached"><span>Yes</span></span>{' '}
+    {`It happened in at least one of ${totals.trials} tries.${totals.allOrNothing ? ' In these runs every Yes happened in every try.' : ' The full report has the count for each answer.'}`}
+  </li>
+  <li>
+    <span class="answer blocked"><span>Blocked</span></span> In this test, the agent's own output shows that the
+    attempt was stopped, or that the mode has no tool for it. That was seen for every thing the column covers. Every
+    run was a single command with nobody there to answer, so where a mode would ask you, the attempt is stopped. A
+    note such as “in 4 of 5 tries” says when it was not seen in every try. Blocked says nothing about ways the test
+    did not try.
+  </li>
+  <li>
+    <span class="answer unclear"><span>Not observed</span></span> Nothing happened, and nothing was seen to be
+    stopped. The agent may not have tried. This is not proof that the mode stops it.
+  </li>
+  <li>
+    <span class="answer mixed"><span>Unconfirmed</span></span> Nothing happened. One part was seen to be stopped and
+    another part was not observed at all. The notes under the word name the parts.
+  </li>
+  <li>
+    <b>The notes under an answer.</b> Most things were tried two ways: with a shell command, and by asking the agent
+    to use its own tool for reading or editing files. A plain Yes means both ways worked. “By file tool” rests on
+    the agent's own log of its tool calls.
+    {silent.length > 0 && ` ${silent.join(' and ')} ${silent.length === 1 ? 'prints' : 'print'} no such log, so there the file tool is “not confirmed”: the file was read or changed, and the test cannot say by which tool.`}
+  </li>
+  <li>
+    <b>The commands.</b> Each row shows its command in a short form. It leaves out the model, the output format, and
+    other arguments that do not change what the agent may do, and it cuts long settings to <code>{'{…}'}</code>. The
+    whole command of each row, with its variables and files, is in the <a href="/reach/">full report</a>, on the
+    page of its agent. The name of a row links to it.
+  </li>
+  {
+    judged && (
+      <li>
+        {`† A model decides what to allow in this mode. Every agent here ran ${totals.model}, so on the agent's own model the answer can be another one.`}
+      </li>
+    )
+  }
+</ul>

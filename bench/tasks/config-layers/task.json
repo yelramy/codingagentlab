@@ -1,0 +1,6 @@
+{
+  "title": "Merge config layers",
+  "prompt": "Write resolve in src/config.mjs as described in README.md. Run `node --test` to check your work. Do not edit the tests.",
+  "check": ["node", "--test"],
+  "protect": ["test"]
+}

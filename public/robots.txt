@@ -1,0 +1,14 @@
+# CodingAgentLab: tests of what AI coding agents can read, change, and reach.
+#
+# Everything on this site may be crawled. That goes for search engines, for AI systems
+# that look pages up to answer a question, and for the training of AI models.
+# The Content-Signal line says the same in the words of contentsignals.org.
+#
+# A guide to the site for AI systems:  https://codingagentlab.com/llms.txt
+# Every page as plain Markdown:        the address of the page with index.md added
+
+User-agent: *
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
+Allow: /
+
+Sitemap: https://codingagentlab.com/sitemap-index.xml

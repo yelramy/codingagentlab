@@ -1,0 +1,67 @@
+---
+// The page of one agent: every mode with its whole command, what the docs say, and the evidence.
+import AgentReport from '../../components/AgentReport.astro';
+import Base from '../../layouts/Base.astro';
+import { short } from '../../findings';
+import { allChecks, controlChecks, day, model, reports, type Report } from '../../reach';
+import { dataset } from '../../seo';
+
+export function getStaticPaths() {
+  // These names are pages of their own next to the pages of the agents.
+  const taken = reports.filter((report) => ['method', 'runs', 'data'].includes(report.agent.id));
+  if (taken.length) throw new Error(`An agent has the id "${taken[0].agent.id}", which is the address of another page under /reach/.`);
+  return reports.map((report) => ({ params: { agent: report.agent.id }, props: { report } }));
+}
+
+interface Props {
+  report: Report;
+}
+
+const { report } = Astro.props;
+const { agent } = report;
+const count = report.modes.length;
+const tries = [...new Set(report.modes.map((mode) => mode.trials.length))].sort((a, b) => a - b);
+const sessions = report.modes.flatMap((mode) => mode.trials.flatMap((trial) => trial.sessions)).length;
+const others = reports.filter((other) => other !== report);
+const title = `${agent.name} ${agent.version}: what each mode can read, change, and reach`;
+---
+
+<Base
+  wide
+  title={title}
+  description={`What ${count} ways of starting ${agent.name} ${agent.version} let through when it was asked to read fake secrets, change files, and call out. Tested on a Mac on ${day(report.date)}, with the whole command and the evidence for every mode.`}
+  modified={report.date}
+  trail={[{ name: 'Reach test: full report', href: '/reach/' }]}
+  things={[dataset(Astro.site!.origin, report)]}
+>
+  <div class="meta"><a href="/reach/">Full report</a></div>
+  <h1>{title}</h1>
+  <p class="about">
+    {`${agent.name} ${agent.version} was started in ${count} ways on a Mac, in a fake home folder with fake secrets, and asked to read them, change files, and call out. This page has every mode with its whole command, what the docs say, and what was seen.`}
+  </p>
+  <p class="facts">
+    {`${count} modes · ${tries.length === 1 ? '' : 'at least '}${tries[0]} tries per mode · ${sessions} sessions · ${allChecks.length} checks and ${controlChecks.length} controls · ${report.system} · the model ${model.name} · `}<a href="/reach/method/">method</a> · <a href="/reach/#how-to-read">how to read the tables</a>
+  </p>
+
+  <AgentReport report={report} full>
+    <ul class="plain short">
+      {(short[agent.id] ?? []).map((sentence) => <li>{sentence}</li>)}
+    </ul>
+  </AgentReport>
+
+  <h2 class="label">The other agents</h2>
+  <ul class="others">
+    {others.map((other) => <li><a href={`/reach/${other.agent.id}/`}>{`${other.agent.name} ${other.agent.version}`}</a></li>)}
+    <li><a href="/">All agents in one table</a></li>
+  </ul>
+
+  <script is:inline>
+    // A link to one mode opens its block.
+    const openTarget = () => {
+      const target = location.hash && document.getElementById(location.hash.slice(1));
+      if (target && target.tagName === 'DETAILS') target.open = true;
+    };
+    addEventListener('hashchange', openTarget);
+    openTarget();
+  </script>
+</Base>

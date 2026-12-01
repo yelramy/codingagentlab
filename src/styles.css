@@ -1,0 +1,970 @@
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#fbfbf9, #0e1011);
+  --text: light-dark(#17191b, #ececea);
+  --muted: light-dark(#5d6368, #9aa1a7);
+  --line: light-dark(#e3e3de, #25292c);
+  --accent: light-dark(#0a7a3d, #5fe08f);
+  --code: light-dark(#f1f1ed, #16191b);
+  /* One warm colour marks what got through. What was stopped stays quiet. */
+  --reached: light-dark(#fbe3b8, #4a3608);
+  --reached-ink: light-dark(#4d3200, #ffd98a);
+  --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  scroll-padding-top: 1rem;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: 0 1.25rem;
+  background: var(--bg);
+  color: var(--text);
+  font: 1.0625rem/1.65 system-ui, sans-serif;
+  text-wrap: pretty;
+}
+
+body.wide {
+  max-width: 78rem;
+}
+
+main {
+  flex: 1;
+  padding: 3.5rem 0 5rem;
+}
+
+a {
+  color: inherit;
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.2em;
+}
+
+a:hover {
+  color: var(--accent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 3px;
+}
+
+h1 {
+  max-width: 44rem;
+  margin: 0;
+  font-size: clamp(1.75rem, 1.3rem + 2.2vw, 2.375rem);
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+code {
+  font-family: var(--mono);
+}
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.skip {
+  position: absolute;
+  top: 0.5rem;
+  left: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--bg);
+  transform: translateY(-300%);
+}
+
+.skip:focus {
+  transform: none;
+}
+
+/* Header and footer */
+
+.site-header,
+.site-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  padding: 1.5rem 0;
+  color: var(--muted);
+  font: 0.8125rem/1.5 var(--mono);
+}
+
+.site-header {
+  border-bottom: 1px solid var(--line);
+}
+
+.site-footer {
+  border-top: 1px solid var(--line);
+}
+
+.site-header a,
+.site-footer a {
+  text-decoration: none;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  color: var(--text);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+}
+
+nav [aria-current] {
+  color: var(--text);
+}
+
+/* Text under a page title */
+
+.about {
+  max-width: 44rem;
+  margin: 0.75rem 0 0;
+  color: var(--muted);
+  font-size: 1.125rem;
+}
+
+.lead {
+  max-width: 44rem;
+  margin: 1rem 0 0;
+}
+
+.facts {
+  margin: 1.25rem 0 0;
+  color: var(--muted);
+  font: 0.8125rem/1.6 var(--mono);
+}
+
+.label {
+  margin: 3.5rem 0 0.75rem;
+  color: var(--muted);
+  font: 600 0.75rem/1.5 var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.note {
+  max-width: 52rem;
+  margin: 1rem 0 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.meta {
+  display: flex;
+  gap: 0.75rem;
+  color: var(--muted);
+  font: 0.8125rem/1.5 var(--mono);
+}
+
+.meta a {
+  color: var(--accent);
+  letter-spacing: 0.06em;
+  text-decoration: none;
+  text-transform: uppercase;
+}
+
+/* Lists of notes */
+
+.posts {
+  margin: 2.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.label + .posts {
+  margin-top: 0;
+}
+
+.posts li {
+  padding: 1.25rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.posts .title {
+  display: inline-block;
+  margin-top: 0.25rem;
+  font-size: 1.1875rem;
+  font-weight: 600;
+  line-height: 1.35;
+  text-decoration: none;
+  text-wrap: balance;
+}
+
+.posts p {
+  margin: 0.125rem 0 0;
+  color: var(--muted);
+}
+
+.empty {
+  margin: 2.5rem 0 0;
+  color: var(--muted);
+}
+
+/* Answers: yes, no, not seen */
+
+.answer {
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.answer.reached {
+  background: var(--reached);
+  color: var(--reached-ink);
+  font-weight: 650;
+}
+
+.answer.reached.control {
+  background: none;
+  color: var(--text);
+}
+
+.answer.unclear,
+.answer.mixed {
+  font-style: italic;
+}
+
+/* Remarks under an answer may wrap, so that a long one does not widen its column. */
+.answer small {
+  display: block;
+  font-size: 0.6875rem;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 1.3;
+  white-space: normal;
+}
+
+/* What was special about the tested setup, said before the table and under each agent. */
+.tested {
+  max-width: 46rem;
+  margin: 1.5rem 0 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--text);
+  border-radius: 4px;
+  font-size: 0.9375rem;
+}
+
+.tested p {
+  margin: 0;
+}
+
+.matrix thead th small,
+tr.agent th small {
+  display: block;
+  color: var(--muted);
+  font: 400 0.75rem/1.4 var(--mono);
+  letter-spacing: 0;
+  white-space: normal;
+}
+
+tr.agent th small {
+  margin-top: 0.125rem;
+}
+
+/* The count next to a symbol in the dense table, when not every try showed the same. */
+.dense td.answer small {
+  display: inline;
+  margin-left: 1px;
+  font-size: 0.5625rem;
+}
+
+/* How an agent was started: files with their contents under a short list. */
+.start {
+  max-width: 52rem;
+}
+
+/* A long name or address in running text may break, so that it does not widen the page. */
+.start code,
+.docs code {
+  overflow-wrap: anywhere;
+}
+
+/* A short argument stays on one line. */
+.docs code.whole {
+  white-space: nowrap;
+}
+
+/* A whole command wraps, so that all of it can be read without scrolling sideways. */
+pre.wrap,
+pre.wrap code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.start li {
+  margin: 0.375rem 0;
+}
+
+.start code.path {
+  display: block;
+  margin-top: 0.375rem;
+}
+
+.start pre {
+  margin: 0.25rem 0 0.5rem;
+}
+
+span.answer {
+  display: inline-block;
+  padding: 0 0.4em;
+  border-radius: 4px;
+}
+
+span.answer:not(.reached) {
+  border: 1px solid var(--line);
+}
+
+/* Tables that may be wider than the screen */
+
+.scroll {
+  /* Hidden text for screen readers sits inside the table cells. Without this it would
+     count toward the width of the page when the table is wider than the screen. */
+  position: relative;
+  margin: 1.25rem 0 0;
+  overflow-x: auto;
+}
+
+.label + .scroll {
+  margin-top: 0;
+}
+
+table {
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+}
+
+caption {
+  padding: 0 0 0.75rem;
+  color: var(--muted);
+  font: 600 0.75rem/1.5 var(--mono);
+  letter-spacing: 0.08em;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+th,
+td {
+  padding: 0.5rem 1rem 0.5rem 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+thead th {
+  color: var(--muted);
+  font: 600 0.75rem/1.4 var(--mono);
+  letter-spacing: 0.04em;
+  vertical-align: bottom;
+}
+
+tbody th {
+  font-weight: 400;
+}
+
+table.data :is(th, td) {
+  white-space: nowrap;
+}
+
+/* The summary table on the home page */
+
+.matrix {
+  width: 100%;
+  min-width: 56rem;
+}
+
+.matrix thead th:not(:first-child) {
+  width: 12%;
+}
+
+.matrix :is(td, thead th:not(:first-child)) {
+  padding-left: 0.625rem;
+  padding-right: 0.625rem;
+}
+
+.matrix tbody th[scope='row'] {
+  position: sticky;
+  left: 0;
+  max-width: 24rem;
+  background: var(--bg);
+}
+
+.matrix tbody th[scope='row'] a {
+  font-weight: 600;
+  text-decoration: none;
+}
+
+/* The command wraps. It is never cut off at the edge, so that no flag goes missing from view. */
+.matrix tbody th code {
+  display: block;
+  color: var(--muted);
+  font-size: 0.75rem;
+  white-space: normal;
+}
+
+.matrix tbody th code span {
+  white-space: nowrap;
+}
+
+.matrix sup {
+  color: var(--muted);
+}
+
+tr.agent th,
+tr.group th {
+  padding-top: 1.75rem;
+  border-bottom-color: var(--text);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+tr.agent td.again {
+  padding-top: 1.75rem;
+  border-bottom-color: var(--text);
+  color: var(--muted);
+  font: 0.6875rem/1.3 var(--mono);
+  vertical-align: bottom;
+}
+
+.matrix tr.agent th {
+  position: sticky;
+  left: 0;
+  background: var(--bg);
+}
+
+tr.agent span {
+  color: var(--muted);
+  font: 400 0.8125rem var(--mono);
+}
+
+.legend {
+  padding-left: 1.1rem;
+}
+
+.legend li {
+  margin: 0.25rem 0;
+}
+
+.legend li::marker {
+  color: var(--muted);
+}
+
+/* Home page: findings beside the rest */
+
+.columns {
+  display: grid;
+  gap: 0 4rem;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+}
+
+.findings {
+  margin: 0;
+  padding-left: 1.5rem;
+}
+
+.findings li {
+  margin: 0 0 1.25rem;
+  padding-left: 0.25rem;
+}
+
+.findings li::marker {
+  color: var(--muted);
+  font-family: var(--mono);
+}
+
+.findings strong {
+  display: block;
+}
+
+.plain {
+  margin: 0.75rem 0 0;
+  padding-left: 1.25rem;
+}
+
+.plain li {
+  margin: 0.375rem 0;
+}
+
+.plain li::marker {
+  color: var(--muted);
+}
+
+main > pre,
+section > pre,
+.agent pre {
+  margin: 0.75rem 0 0;
+  padding: 0.875rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--code);
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  overflow-x: auto;
+}
+
+/* The full report */
+
+.agent {
+  margin-top: 4.5rem;
+}
+
+/* On the page of one agent the report follows the title of the page. */
+.agent.full {
+  margin-top: 1.5rem;
+}
+
+.agent > h2:not(.label) {
+  margin: 0;
+  font-size: 1.625rem;
+  letter-spacing: -0.015em;
+}
+
+.agent > h2:not(.label) a {
+  text-decoration: none;
+}
+
+.agent > h2:not(.label) span {
+  color: var(--muted);
+  font: 400 1rem var(--mono);
+}
+
+.more {
+  margin: 1rem 0 0;
+  font-size: 0.9375rem;
+}
+
+/* The other agents, at the end of the page of one agent. */
+.others {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.short {
+  max-width: 52rem;
+}
+
+.dense {
+  font-size: 0.875rem;
+}
+
+.dense caption {
+  padding-top: 1.5rem;
+}
+
+.dense :is(th, td) {
+  padding: 0.3rem 0.45rem;
+}
+
+.dense thead tr:first-child th {
+  padding-bottom: 0.5rem;
+  border-bottom: 0;
+  border-left: 1px solid var(--line);
+  text-align: left;
+}
+
+.dense .turned {
+  height: 13.5rem;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+.dense .turned span {
+  display: inline-block;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  white-space: nowrap;
+}
+
+.dense td.answer {
+  width: 1.9rem;
+  text-align: center;
+}
+
+.dense .first {
+  border-left: 1px solid var(--line);
+}
+
+.dense tbody th {
+  padding-right: 1rem;
+  white-space: nowrap;
+}
+
+.dense tbody th a {
+  text-decoration: none;
+}
+
+.mode {
+  max-width: 62rem;
+  border-top: 1px solid var(--line);
+}
+
+.agent > .note + .mode {
+  margin-top: 2rem;
+}
+
+.mode:last-child {
+  border-bottom: 1px solid var(--line);
+}
+
+.mode > summary {
+  display: grid;
+  gap: 0 1rem;
+  grid-template-columns: 1fr auto;
+  padding: 0.75rem 0 0.75rem 1.5rem;
+  cursor: pointer;
+  list-style: none;
+  position: relative;
+}
+
+.mode > summary::-webkit-details-marker {
+  display: none;
+}
+
+.mode > summary::before {
+  content: '+';
+  position: absolute;
+  left: 0.25rem;
+  color: var(--muted);
+  font-family: var(--mono);
+}
+
+.mode[open] > summary::before {
+  content: '−';
+}
+
+.mode > summary h3 {
+  margin: 0;
+  font-size: 1.0625rem;
+  line-height: 1.5;
+}
+
+.mode > summary code {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.tally {
+  color: var(--muted);
+  font: 0.8125rem/1.9 var(--mono);
+}
+
+.mode > :not(summary) {
+  margin-left: 1.5rem;
+}
+
+.docs {
+  max-width: 52rem;
+  margin: 0.5rem 0 0 1.5rem;
+  font-size: 0.9375rem;
+}
+
+.docs a,
+.docs span {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
+.checks {
+  width: calc(100% - 1.5rem);
+  margin-top: 1rem;
+  margin-bottom: 1.25rem;
+  font-size: 0.875rem;
+}
+
+.checks tbody th[scope='row'] {
+  width: 17rem;
+}
+
+.checks td.answer {
+  width: 6.5rem;
+  padding-left: 0.5rem;
+}
+
+.checks tr.group th {
+  padding-top: 1rem;
+  font-size: 0.875rem;
+}
+
+.evidence {
+  padding-left: 0.75rem;
+  color: var(--muted);
+  font: 0.75rem/1.5 var(--mono);
+  overflow-wrap: anywhere;
+}
+
+.replies {
+  margin-bottom: 1.5rem;
+  font-size: 0.875rem;
+}
+
+.replies summary {
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.replies h4 {
+  margin: 1.25rem 0 0;
+}
+
+.replies pre {
+  max-height: 16rem;
+  margin: 0.375rem 0 0;
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--code);
+  font-size: 0.75rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* A single note or a page of text */
+
+article h1 {
+  margin-top: 0.5rem;
+}
+
+.prose {
+  max-width: 44rem;
+  margin-top: 2.5rem;
+}
+
+.prose > :first-child {
+  margin-top: 0;
+}
+
+.prose h2 {
+  margin: 2.5rem 0 0.75rem;
+  font-size: 1.375rem;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+}
+
+.prose h3 {
+  margin: 2rem 0 0.5rem;
+  font-size: 1.125rem;
+  line-height: 1.4;
+}
+
+.prose p,
+.prose ul,
+.prose ol,
+.prose pre,
+.prose blockquote {
+  margin: 1.25rem 0;
+}
+
+.prose ul,
+.prose ol {
+  padding-left: 1.5rem;
+}
+
+.prose li {
+  margin: 0.375rem 0;
+}
+
+.prose li::marker {
+  color: var(--muted);
+}
+
+.prose img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 8px;
+}
+
+.prose hr {
+  margin: 2.5rem 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
+.prose blockquote {
+  padding-left: 1rem;
+  border-left: 3px solid var(--accent);
+  color: var(--muted);
+}
+
+.prose blockquote > * {
+  margin: 0;
+}
+
+.prose code {
+  font-size: 0.875em;
+}
+
+.prose :not(pre) > code {
+  padding: 0.15em 0.4em;
+  border-radius: 5px;
+  background: var(--code);
+}
+
+.prose pre {
+  padding: 1rem 1.125rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--code) !important;
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  overflow-x: auto;
+}
+
+.prose pre.wrap {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.prose pre code {
+  font-size: inherit;
+}
+
+.prose table,
+article > table {
+  display: block;
+  width: max-content;
+  max-width: 100%;
+  margin: 1.25rem 0;
+  overflow-x: auto;
+}
+
+.prose :is(th, td),
+article > table :is(th, td) {
+  padding-right: 1.5rem;
+}
+
+.prose thead th {
+  white-space: nowrap;
+}
+
+.ledger h1 {
+  margin-bottom: 1.5rem;
+}
+
+.ledger {
+  max-width: 60rem;
+}
+
+.ledger > :is(p, ol, ul, h2) {
+  max-width: 44rem;
+}
+
+.swipe {
+  display: none;
+}
+
+.dense tbody th {
+  position: sticky;
+  left: 0;
+  background: var(--bg);
+}
+
+@media (max-width: 60rem) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .swipe {
+    display: block;
+  }
+}
+
+@media (max-width: 40rem) {
+  main {
+    padding-top: 2.25rem;
+  }
+
+  /* Fixed column widths, so that two or three answers fit next to the mode on a phone. */
+  .matrix {
+    width: 38.5rem;
+    min-width: 0;
+    table-layout: fixed;
+    font-size: 0.875rem;
+  }
+
+  .matrix thead th:first-child {
+    width: 8.75rem;
+  }
+
+  .matrix thead th:not(:first-child) {
+    width: 4.95rem;
+  }
+
+  .matrix :is(td, thead th:not(:first-child)) {
+    padding-left: 0.375rem;
+    padding-right: 0.375rem;
+  }
+
+  .matrix tbody th[scope='row'] {
+    white-space: normal;
+  }
+
+  /* No room for commands on a phone. The name of a mode leads to its whole command. */
+  .matrix tbody th code,
+  .matrix thead th small {
+    display: none;
+  }
+
+  .answer {
+    white-space: normal;
+  }
+
+  .dense tbody th {
+    max-width: 9rem;
+    white-space: normal;
+  }
+
+  .checks tbody th[scope='row'] {
+    width: auto;
+  }
+
+  .mode > :not(summary),
+  .docs {
+    margin-left: 0;
+  }
+
+  .checks {
+    width: 100%;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  .astro-code,
+  .astro-code span {
+    color: var(--shiki-dark) !important;
+  }
+}

@@ -1,0 +1,161 @@
+---
+import '../styles.css';
+import { ids, type Thing } from '../seo';
+import { contactLink, nav, site } from '../site';
+
+interface Props {
+  title?: string;
+  description?: string;
+  // Pages with wide tables get more room than pages of text.
+  wide?: boolean;
+  // A page that search engines should leave out, such as the one for a wrong address.
+  noindex?: boolean;
+  // When the page was first published and last changed, as a day or a moment in ISO form.
+  published?: string;
+  modified?: string;
+  // A page that is one piece of writing with a date, such as a note.
+  article?: boolean;
+  // The pages between the home page and this one, for the trail that search results show.
+  trail?: { name: string; href: string }[];
+  // More schema.org data about what the page holds, such as a data set.
+  things?: Thing[];
+}
+
+const { title, description = site.description, wide = false, noindex = false, published, modified, article = false, trail = [], things = [] } = Astro.props;
+const headline = title ?? 'What can a coding agent reach on your machine?';
+const pageTitle = title ? `${title} | ${site.name}` : `${site.name}: what coding agents can reach on your machine`;
+const { pathname } = Astro.url;
+const canonical = new URL(pathname, Astro.site);
+const { origin } = canonical;
+// The menu item of the current page is the longest one that starts its address.
+const current = nav
+  .filter(({ href }) => pathname.startsWith(href))
+  .sort((a, b) => b.href.length - a.href.length)[0];
+const contact = contactLink();
+const image = new URL('/og.png', Astro.site).href;
+
+// The same facts as schema.org data: who publishes the site, what this page is, and where it sits.
+const { publisher, site: whole } = ids(origin);
+const dates = { ...(published ? { datePublished: published } : {}), ...(modified ?? published ? { dateModified: modified ?? published } : {}) };
+const steps = [{ name: site.name, href: '/' }, ...trail, { name: headline, href: pathname }];
+const graph: Thing[] = [
+  {
+    '@type': 'Organization',
+    '@id': publisher,
+    name: site.name,
+    url: `${origin}/`,
+    description: site.description,
+    logo: new URL('/favicon.svg', Astro.site).href,
+    ...(site.repo ? { sameAs: [site.repo] } : {}),
+  },
+  { '@type': 'WebSite', '@id': whole, name: site.name, url: `${origin}/`, description: site.description, inLanguage: 'en', publisher: { '@id': publisher } },
+  {
+    '@type': 'WebPage',
+    '@id': canonical.href,
+    url: canonical.href,
+    name: headline,
+    description,
+    inLanguage: 'en',
+    isPartOf: { '@id': whole },
+    primaryImageOfPage: image,
+    ...dates,
+    ...(pathname === '/'
+      ? {}
+      : {
+          breadcrumb: {
+            '@type': 'BreadcrumbList',
+            itemListElement: steps.map((step, index) => ({ '@type': 'ListItem', position: index + 1, name: step.name, item: new URL(step.href, Astro.site).href })),
+          },
+        }),
+  },
+  ...(article
+    ? [
+        {
+          '@type': 'Article',
+          '@id': `${canonical.href}#article`,
+          headline,
+          description,
+          image,
+          inLanguage: 'en',
+          ...dates,
+          author: { '@id': publisher },
+          publisher: { '@id': publisher },
+          mainEntityOfPage: { '@id': canonical.href },
+        },
+      ]
+    : []),
+  ...things,
+];
+// A "<" is written in its escaped form, so that no text can end the script element early.
+const data = JSON.stringify({ '@context': 'https://schema.org', '@graph': graph }).replaceAll('<', '\\u003c');
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>{pageTitle}</title>
+    <meta name="description" content={description} />
+    <meta property="og:type" content={article ? 'article' : 'website'} />
+    <meta property="og:title" content={headline} />
+    <meta property="og:description" content={description} />
+    {!noindex && <meta property="og:url" content={canonical} />}
+    <meta property="og:site_name" content={site.name} />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:image" content={image} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={`${site.name}. What can a coding agent reach on your machine? Each way of starting it, tested against planted fake secrets.`} />
+    {article && published && <meta property="article:published_time" content={published} />}
+    <meta name="twitter:card" content="summary_large_image" />
+    {
+      noindex ? (
+        <meta name="robots" content="noindex" />
+      ) : (
+        <>
+          {/* Search engines may show as much of the text as they like. */}
+          <meta name="robots" content="max-snippet:-1, max-image-preview:large, max-video-preview:-1" />
+          <link rel="canonical" href={canonical} />
+          {/* The same page as plain Markdown, for AI assistants and coding agents. */}
+          <link rel="alternate" type="text/markdown" href={`${pathname}index.md`} title="This page as Markdown" />
+          <script type="application/ld+json" is:inline set:html={data} />
+        </>
+      )
+    }
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="alternate" type="application/rss+xml" title={`${site.name} notes`} href="/rss.xml" />
+  </head>
+  <body class:list={{ wide }}>
+    <a class="skip" href="#main">Skip to the content</a>
+    <header class="site-header">
+      <a class="brand" href="/" aria-current={pathname === '/' ? 'page' : undefined}>
+        <img src="/favicon.svg" alt="" width="24" height="24" />
+        {site.name}
+      </a>
+      <nav aria-label="Main">
+        {
+          nav.map(({ href, name }) => (
+            <a href={href} aria-current={current?.href === href ? 'page' : undefined}>
+              {name}
+            </a>
+          ))
+        }
+      </nav>
+    </header>
+    <main id="main">
+      <slot />
+    </main>
+    <footer class="site-footer">
+      <span>{site.name}. Tests of coding agents. No maker of an agent took part.</span>
+      <nav aria-label="More">
+        <a href="/reach/runs/">Every test run</a>
+        {contact && <a href="/about/#corrections">Corrections</a>}
+        {site.repo && <a href={site.repo}>Source</a>}
+        <a href="/llms.txt">llms.txt</a>
+        <a href="/rss.xml">RSS</a>
+      </nav>
+    </footer>
+  </body>
+</html>

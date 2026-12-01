@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.astro/
+.DS_Store
+.env
+.env.*
+bench/logs/
+reach/logs/
+public/reach-kit.tgz
+bench/.check/

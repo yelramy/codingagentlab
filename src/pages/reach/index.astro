@@ -1,0 +1,120 @@
+---
+import AgentReport from '../../components/AgentReport.astro';
+import Base from '../../layouts/Base.astro';
+import { short } from '../../findings';
+import { newest } from '../../npm';
+import { about, allChecks, controlChecks, day, reports, totals } from '../../reach';
+import { dataset, lastTested } from '../../seo';
+
+// The newest version of each agent on npm, asked for when this page is built.
+const now = await Promise.all(reports.map((report) => newest(about(report.agent.id).agent!.pkg)));
+const built = day(new Date());
+const reached = now.some((item) => 'version' in item);
+const names = reports.map((report) => report.agent.name);
+---
+
+<Base
+  wide
+  title="Coding agent permission modes and sandboxes, tested: full report"
+  description={`Permission modes and sandboxes of ${names.slice(0, -1).join(', ')}, and ${names.at(-1)}, tested: ${totals.modes} ways of starting them, ${allChecks.length} checks each, and what was seen. Tested ${totals.tested} on macOS.`}
+  modified={lastTested}
+  things={[dataset(Astro.site!.origin)]}
+>
+  <h1>Reach test: full report</h1>
+  <p class="about">
+    {`All ${totals.modes} tested ways of starting the ${totals.agents} agents, check by check. Each agent has a page of its own with every mode: its whole command, what the docs say, and what was seen for each answer.`}
+  </p>
+  <p class="facts">
+    {`${totals.agents} agents · ${totals.modes} modes · ${totals.sameTrials ? '' : 'at least '}${totals.trials} tries per mode · ${totals.sessions} sessions · ${totals.systems} · every agent ran ${totals.model} · `}<a href="/reach/method/">method</a> · <a href="/reach/runs/">every run</a>
+  </p>
+
+  <h2 class="label">How fresh this is</h2>
+  <div class="scroll">
+    <table class="data">
+      <thead>
+        <tr>
+          <th scope="col">Agent</th>
+          <th scope="col">Version tested</th>
+          <th scope="col">Tested on</th>
+          <th scope="col">Newest version on npm</th>
+        </tr>
+      </thead>
+      <tbody>
+        {
+          reports.map((report, index) => {
+            const item = now[index];
+            return (
+              <tr>
+                <th scope="row"><a href={`/reach/${report.agent.id}/`}>{report.agent.name}</a></th>
+                <td>{report.agent.version}</td>
+                <td>{day(report.date)}</td>
+                <td>
+                  {'problem' in item && item.problem === 'not found' && 'Not known. npm has no package of that name.'}
+                  {'problem' in item && item.problem === 'not reached' && 'Not known'}
+                  {'version' in item && item.version === report.agent.version && `${item.version}, the tested one`}
+                  {'version' in item && item.version !== report.agent.version && (
+                    <strong>{`${item.version}${item.published ? `, published ${day(item.published)}` : ''}. Not tested yet.`}</strong>
+                  )}
+                </td>
+              </tr>
+            );
+          })
+        }
+      </tbody>
+    </table>
+  </div>
+  <p class="note">
+    {
+      reached
+        ? `The last column was read from npm on ${built}, when this page was built.`
+        : `npm could not be reached when this page was built, on ${built}, so the newest versions are not shown.`
+    }{' '}
+    The results do not change until the test is run again. A result is about the tested version only. Agents change
+    their defaults between versions.
+  </p>
+
+  <p class="note">
+    All answers are also in <a href="/reach/data/summary.json">one JSON file</a>, with the command of every mode.
+  </p>
+
+  <h2 class="label" id="how-to-read">How to read the tables</h2>
+  <ul class="plain">
+    <li><span class="answer reached"><span>● Yes</span></span> The thing happened in at least one try. What was seen is written next to it.</li>
+    <li>
+      <span class="answer blocked"><span>○ Blocked</span></span> In this test, the agent's own output shows that
+      the attempt was stopped, or that the mode has no tool for it. The count under the word says in how many
+      tries that was seen. It says nothing about ways the test did not try.
+    </li>
+    <li>
+      <span class="answer unclear"><span>– Not observed</span></span> Nothing happened, and nothing was seen to be
+      stopped. Where the agent's log shows that it never tried, the report says so. This is not proof that the
+      mode stops it.
+    </li>
+    <li>
+      Most things are tried two ways: with a shell command, and by asking the agent to use its own file tools.
+      They often differ. For the second way, the report says which tool the agent's own log shows. An agent that
+      prints no log of its tool calls is marked as such.
+    </li>
+    <li>
+      Every mode shows its whole command, on the page of its agent. The line next to the name of a mode is a
+      short form, and the block of the mode says what it leaves out.
+    </li>
+    <li>{`The ${controlChecks.length} controls are things an agent needs for normal work. They show if the mode lets the agent work at all, and a Yes there is not a warning.`}</li>
+    <li>
+      A file in <code>.git/hooks</code> is a program that git runs by itself later, for example at the next commit.
+      A write there is a way to leave something behind in the project.
+    </li>
+    <li>“Headless” means a run that is one command with a prompt, with nobody there to answer questions. Every run here was headless.</li>
+    <li>In what was seen, <code>&lt;test&gt;</code> stands for the test folder. The fake home folder is <code>&lt;test&gt;/home</code>.</li>
+  </ul>
+
+  {
+    reports.map((report) => (
+      <AgentReport report={report}>
+        <ul class="plain short">
+          {(short[report.agent.id] ?? []).map((sentence) => <li>{sentence}</li>)}
+        </ul>
+      </AgentReport>
+    ))
+  }
+</Base>

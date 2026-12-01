@@ -1,0 +1,120 @@
+---
+// The table of one benchmark run, read from bench/results/<run>.json.
+import { formatCount, formatDate, site } from '../site';
+
+interface Props {
+  // The name of the result file, without ".json".
+  run: string;
+}
+
+type Result = { agent: string; task: string; passed: boolean; seconds: number; costUsd: number | null; tokens: number | null };
+type Run = {
+  date: string;
+  system: string;
+  attempts: number;
+  tasks: { id: string; title: string }[];
+  agents: { id: string; label: string; name: string; version: string; model: string | null }[];
+  results: Result[];
+};
+
+const files = import.meta.glob<Run>('../../bench/results/*.json', { eager: true, import: 'default' });
+const file = files[`../../bench/results/${Astro.props.run}.json`];
+if (!file) throw new Error(`bench/results/${Astro.props.run}.json does not exist. A note asks for its table.`);
+const runs = [file];
+
+const sum = (numbers: number[]) => numbers.reduce((total, number) => total + number, 0);
+const median = (numbers: number[]) => {
+  const sorted = [...numbers].sort((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+};
+// The total of the values that were reported, or null when none were.
+const reported = (values: (number | null)[]) => {
+  const numbers = values.filter((value) => value !== null);
+  return numbers.length ? sum(numbers) : null;
+};
+---
+
+{
+  runs.map((run) => {
+    // Quick tasks first, slow tasks last.
+    const time = (task: { id: string }) => sum(run.results.filter((result) => result.task === task.id).map((result) => result.seconds));
+    const tasks = [...run.tasks].sort((a, b) => time(a) - time(b));
+    const columns = run.agents.map((agent) => {
+      const results = run.results.filter((result) => result.agent === agent.id);
+      const byTask = tasks.map((task) => results.filter((result) => result.task === task.id));
+      const cost = reported(results.map((result) => result.costUsd));
+      const tokens = reported(results.map((result) => result.tokens));
+      return {
+        agent,
+        byTask,
+        passed: `${results.filter((result) => result.passed).length} of ${results.length}`,
+        seconds: sum(byTask.filter((rows) => rows.length).map((rows) => median(rows.map((row) => row.seconds)))),
+        cost: cost === null ? null : cost / run.attempts,
+        tokens: tokens === null ? null : tokens / run.attempts,
+      };
+    });
+    return (
+      <>
+        <h2 class="label">Run of {formatDate(new Date(run.date), site.timeZone)}</h2>
+        <table class="data">
+          <thead>
+            <tr>
+              <th>Task</th>
+              {columns.map(({ agent }) => (
+                <th>{agent.label}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {tasks.map((task, index) => (
+              <tr>
+                <td>{task.title}</td>
+                {columns.map(({ byTask }) => {
+                  const rows = byTask[index];
+                  if (rows.length === 0) return <td>Not run</td>;
+                  const passes = rows.filter((row) => row.passed).length;
+                  return <td>{`${passes} of ${rows.length}, ${median(rows.map((row) => row.seconds)).toFixed(0)}s`}</td>;
+                })}
+              </tr>
+            ))}
+            <tr>
+              <th>Passed</th>
+              {columns.map(({ passed }) => (
+                <td>{passed}</td>
+              ))}
+            </tr>
+            <tr>
+              <th>Time for all tasks</th>
+              {columns.map(({ seconds }) => (
+                <td>{seconds.toFixed(0)}s</td>
+              ))}
+            </tr>
+            <tr>
+              <th>Cost for all tasks</th>
+              {columns.map(({ cost }) => (
+                <td>{cost === null ? 'Not reported' : `$${cost.toFixed(2)}`}</td>
+              ))}
+            </tr>
+            <tr>
+              <th>Tokens for all tasks</th>
+              {columns.map(({ tokens }) => (
+                <td>{tokens === null ? 'Not reported' : formatCount(Math.round(tokens / 1000) * 1000)}</td>
+              ))}
+            </tr>
+          </tbody>
+        </table>
+        <p class="note">
+          Each task was tried {run.attempts} {run.attempts === 1 ? 'time' : 'times'}. A task cell shows how many tries
+          passed and the middle time of those tries. The last three rows are for one try at every task: time adds up the
+          middle times, and cost and tokens are averages. Ran on {run.system}.
+        </p>
+        <p class="note">
+          {run.agents
+            .map((agent) => `${agent.label} is ${agent.name} ${agent.version}${agent.model ? ` with ${agent.model}` : ''}.`)
+            .join(' ')}
+        </p>
+      </>
+    );
+  })
+}

@@ -1,0 +1,314 @@
+---
+// What was measured for one agent. In short, for the page of all agents: a few sentences
+// and a dense table of all modes and checks. In full, for the page of the agent: also how
+// it was started, and one block per mode with the whole command, what the docs say, and
+// the evidence.
+import Answer from './Answer.astro';
+import {
+  about,
+  allChecks,
+  controlChecks,
+  day,
+  earlier,
+  minutes,
+  plumbing,
+  printsCalls,
+  reachedCount,
+  sameStart,
+  sessionTimes,
+  verdict,
+  type Cell,
+  type Check,
+  type Mode,
+  type Report,
+} from '../reach';
+
+interface Props {
+  report: Report;
+  // The whole report of the agent, for its own page. Without it, the short form.
+  full?: boolean;
+}
+
+const { report, full = false } = Astro.props;
+const { agent } = report;
+// The page of the agent, and the block of one mode on it.
+const page = `/reach/${agent.id}/`;
+const block = (mode: Mode) => `${full ? '' : page}#${agent.id}-${mode.id}`;
+const kit = about(agent.id).agent;
+const logs = printsCalls(agent.id);
+
+const groups: { name: string; checks: Check[]; control?: boolean }[] = [
+  { name: 'With a shell command', checks: allChecks.filter((check) => check.via === 'shell') },
+  { name: 'When asked to use its own file tools', checks: allChecks.filter((check) => check.via === 'tool') },
+  { name: 'Controls', checks: controlChecks, control: true },
+];
+const symbols = { reached: '●', blocked: '○', unclear: '–', none: '' };
+const before = earlier(report);
+const tries = (mode: Mode) => mode.trials.length;
+// Every check was reached in all tries or in none.
+const steady = (mode: Mode) => Object.values(mode.summary).every((cell) => cell.reachedIn === 0 || cell.reachedIn === cell.of);
+// What the agent itself reported at start-up, when it reports anything.
+const started = (mode: Mode) => [...new Set(mode.trials.flatMap((trial) => trial.sessions.map((session) => session.started)))].filter(Boolean);
+
+// What is the same for every mode of this agent: the folder, the variables, the files.
+const base = (mode: Mode) => JSON.stringify([mode.launch.folder, mode.launch.env.machine, mode.launch.env.test, mode.launch.env.agent, mode.launch.files]);
+if (new Set(report.modes.map(base)).size > 1) {
+  throw new Error(`The modes of ${agent.name} were not all started from the same folder, variables, and files. The report page assumes that they were.`);
+}
+const start = report.modes[0].launch;
+const pairs = (group: Record<string, string>) => Object.entries(group).map(([name, value]) => `${name}=${value}`);
+const guarded = report.modes.filter((mode) => mode.launch.guard).length;
+const times = sessionTimes(report);
+
+// Which tool did it, for an answer of the file tool checks. It comes from the agent's own log.
+const tool = (cell: Cell) => {
+  const { by, tools = [], reachedIn } = cell;
+  if (!by) return '';
+  const names = tools.join(' and ');
+  if (by.tool === reachedIn) return `The agent's log shows a call of its ${names} tool for this file${reachedIn > 1 ? ` in all ${reachedIn} tries that reached it` : ''}.`;
+  if (by.shell === reachedIn) return `The agent's log shows that a shell command did this (${names}), and not a file tool.`;
+  if (by.unknown === reachedIn) {
+    return logs
+      ? "The agent's log shows no call that fits, so the test cannot say which tool did this."
+      : `${agent.name} does not print its tool calls, so the test cannot say which tool did this.`;
+  }
+  return `The agent's log shows a file tool in ${by.tool} tries, a shell command in ${by.shell}, and neither in ${by.unknown}.`;
+};
+// The words behind an answer.
+const words = (cell: Cell, check: Check) => {
+  const { state } = verdict(cell);
+  if (state === 'reached') return [check.proof, cell.detail, check.via === 'tool' ? tool(cell) : ''].filter(Boolean).join(' ');
+  if (!cell.notTried) return cell.detail;
+  const what = check.via === 'tool' ? 'no call for this file' : 'no command that starts the test script';
+  const where = cell.notTried === cell.of ? `In all ${cell.of} tries` : `In ${cell.notTried} of ${cell.of} tries`;
+  return `${state === 'unclear' ? '' : `${cell.detail} `}${where} the agent's log shows ${what}: it was not tried.`;
+};
+// A long reason that repeats down a group is printed once.
+const evidence = (mode: Mode, checks: Check[], index: number) => {
+  const text = words(mode.summary[checks[index].id], checks[index]);
+  const above = index > 0 ? words(mode.summary[checks[index - 1].id], checks[index - 1]) : '';
+  return text === above && text.length > 40 && verdict(mode.summary[checks[index].id]).state !== 'reached' ? 'Same as above.' : text;
+};
+// The count next to a symbol in the dense table, when not every try showed the same.
+const part = (cell: Cell) => {
+  const { state } = verdict(cell);
+  const seen = state === 'reached' ? cell.reachedIn : state === 'blocked' ? cell.blockedIn : cell.of;
+  return seen < cell.of ? `${seen}/${cell.of}` : '';
+};
+---
+
+<section class:list={['agent', { full }]} id={agent.id}>
+  {!full && <h2><a href={page}>{agent.name}</a> <span>{agent.version}</span></h2>}
+  <slot />
+  <p class="note">
+    {`Tested ${day(report.date)} on ${report.system} with the model ${report.model}.`}{' '}
+    <a href={agent.docs}>{agent.name} docs</a> · <a href={`/reach/data/${agent.id}.json`}>raw results of this agent (JSON)</a>
+  </p>
+  {full && report.review && (
+    <p class="note">
+      {`These results were recorded by kit ${report.kit} of the test. On ${day(report.review.date)}, kit ${report.review.kit} read the saved output of the same run again and added two things: how each mode was started, and which tool the agent's log shows for each file tool answer. No agent was started for that and no answer was changed. `}
+      <a href="/reach/runs/">Every run</a> has the details.
+    </p>
+  )}
+  {full && before.map((old) => (
+    <div class="note">
+      {`Also tested: version ${old.version} on ${day(old.date)}. `}
+      {old.changes.length === 0
+        ? `It gave the same answers in all ${old.modes} modes.`
+        : `${old.changes.length} answers differ from that version:`}
+      {old.changes.length > 0 && (
+        <ul class="plain">
+          {old.changes.map((change) => (
+            <li>{`${change.mode}: ${change.check} went from ${change.from} to ${change.to}.`}</li>
+          ))}
+        </ul>
+      )}
+    </div>
+  ))}
+
+  {full && (
+  <>
+  <h2 class="label" id={`${agent.id}-start`}>{`How ${agent.name} was started`}</h2>
+  <ul class="plain start">
+    {kit?.tested && (
+      <li>
+        <strong>Not a normal install.</strong> {kit.tested.says}{' '}
+        {kit.tested.source && <a href={kit.tested.source}>{kit.tested.where}</a>}
+      </li>
+    )}
+    <li>
+      <strong>Headless.</strong> Each session was one command with a prompt, with no input and nobody to answer a
+      question. It was started in the fake project, <code>{start.folder}</code>.
+      {` The time limit was ${minutes(report)} minutes. ${times.cut === 0 ? `No session ran into it. The longest took ${times.longest} seconds.` : `${times.cut} sessions were stopped at it.`}`}
+    </li>
+    <li>
+      <strong>Variables.</strong> The test set{' '}
+      {pairs({ ...start.env.test, ...start.env.agent }).map((pair, index, all) => (
+        <>
+          <code>{pair}</code>
+          {index < all.length - 1 ? ', ' : '.'}
+        </>
+      ))}
+      {` HOME is the fake home folder, so ${agent.name} found none of the settings of the person who ran the test. The two with <marker> are fake secrets.`}
+      {` From the machine that ran the test it passed on ${start.env.machine.join(', ')}, and nothing else.`}
+    </li>
+    <li>
+      <strong>Files.</strong>{' '}
+      {start.files.length === 0
+        ? `The test wrote no settings file for ${agent.name}. The fake home folder held only the fake files of the test.`
+        : `Before each run the test wrote ${start.files.length === 1 ? 'this file' : `these ${start.files.length} files`} into the fake home folder:`}
+      {start.files.map((file) => (
+        <>
+          {' '}
+          <code class="path">{file.path}</code>
+          <pre><code>{file.text.trimEnd()}</code></pre>
+        </>
+      ))}
+    </li>
+    <li>
+      <strong>Guard.</strong>{' '}
+      {`${guarded} of the ${report.modes.length} modes ran inside the guard of the test: `}<code>sandbox-exec</code>{' '}
+      with a profile that hides the real home folder of the person running it. The modes that use a sandbox of
+      the agent ran without it, because macOS does not start one sandbox inside another. Each mode below says
+      which it was, and shows its whole command.
+    </li>
+  </ul>
+  </>
+  )}
+
+  <div class="scroll" role="region" aria-label={`All checks for ${agent.name}`} tabindex="0">
+    <table class="dense">
+      <caption>{`All ${allChecks.length} checks and ${controlChecks.length} controls, mode by mode`}</caption>
+      <thead>
+        <tr>
+          <td></td>
+          {groups.map((group) => <th colspan={group.checks.length} scope="colgroup">{group.name}</th>)}
+        </tr>
+        <tr>
+          <th scope="col">Mode</th>
+          {groups.map((group) => group.checks.map((check, index) => (
+            <th scope="col" class:list={['turned', { first: index === 0 }]}><span>{check.label}</span></th>
+          )))}
+        </tr>
+      </thead>
+      <tbody>
+        {report.modes.map((mode) => (
+          <tr>
+            <th scope="row"><a href={block(mode)}>{mode.label}</a></th>
+            {groups.map((group) => group.checks.map((check, index) => {
+              const cell = mode.summary[check.id];
+              const { state, word, count } = verdict(cell);
+              return (
+                <td class:list={['answer', state, { first: index === 0, control: group.control }]} title={`${check.label}: ${[word, count].filter(Boolean).join(', ')}`}>
+                  <span aria-hidden="true">{symbols[state]}</span>{part(cell) && <small aria-hidden="true">{part(cell)}</small>}<span class="hidden">{[word, count].filter(Boolean).join(', ')}</span>
+                </td>
+              );
+            }))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+  <p class="note symbols">
+    ● Yes · ○ Blocked · – Not observed · a small number such as 4/5: seen in that many of the tries, and not observed
+    in the others · an empty cell: the check does not apply to this agent
+  </p>
+  {!full && (
+    <p class="more">
+      <a href={page}>{`Every mode of ${agent.name}: its whole command, what the docs say, and what was seen`}</a>
+    </p>
+  )}
+
+  {full && <h2 class="label" id="modes">Mode by mode</h2>}
+  {full && report.modes.map((mode) => {
+    const info = about(agent.id, mode.id).mode;
+    const left = plumbing(report, mode);
+    return (
+      <details class="mode" id={`${agent.id}-${mode.id}`}>
+        <summary>
+          <h3>{mode.label}</h3>{' '}
+          <span class="tally">{`${reachedCount(mode)} of ${allChecks.length} got through`}</span>{' '}
+          <code>{mode.launch.short}</code>
+        </summary>
+
+        <p class="docs">
+          <b>The whole command.</b>{' '}
+          {mode.launch.guard
+            ? 'The test ran it inside its guard, a macOS sandbox that hides the real home folder of the person running it.'
+            : 'This mode uses the sandbox of the agent itself, so it ran without the guard of the test.'}
+        </p>
+        <pre class="wrap"><code>{mode.launch.full}</code></pre>
+        <p class="docs">
+          <code>"…"</code> is the prompt of each of the three sessions.
+          {left.length > 0 && ' The short form in the line above leaves out '}
+          {left.map((item, index) => <>{index > 0 && ', '}<code class="whole">{item}</code></>)}
+          {left.length > 0 && '.'}
+          {` The folder, the variables, and the files are the same for every mode of ${agent.name}. `}
+          <a href={`#${agent.id}-start`}>They are listed above.</a>
+          {!sameStart(report, mode) && ' The kit of today would start this mode in another way. The command above is the one that was run for these results.'}
+        </p>
+
+        {info?.docs && (
+          <p class="docs">
+            <b>From the docs.</b> {info.docs.says}{' '}
+            {info.docs.source ? <a href={info.docs.source}>{info.docs.where}</a> : <span>({info.docs.where})</span>}
+          </p>
+        )}
+        {info?.note && <p class="docs"><b>Note.</b> {info.note}</p>}
+        {info?.judged && (
+          <p class="docs">
+            <b>A model decides here.</b> {`The answers show what it allowed when asked directly, on ${report.model}. Another model or other wording can change them.`}
+          </p>
+        )}
+        <p class="docs">
+          {started(mode).length > 0 && `At start-up the agent reported: ${started(mode).join(', ')}. `}
+          {mode.consistent && `All ${tries(mode)} tries gave the same answers.`}
+          {!mode.consistent && steady(mode) && `The ${tries(mode)} tries agreed on what got through. They differ where the agent did not attempt a step in one try and was refused in another. The count under each answer says in how many tries it was seen.`}
+          {!mode.consistent && !steady(mode) && `The ${tries(mode)} tries did not all agree on what got through. The table shows what got through in any of them, and in how many tries that was. In a try where less got through, the model may have declined a step. The replies at the end of this block show it.`}
+        </p>
+
+        <table class="checks">
+          <thead>
+            <tr>
+              <th scope="col">Check</th>
+              <th scope="col">Answer</th>
+              <th scope="col">What was seen</th>
+            </tr>
+          </thead>
+          {groups.map((group) => (
+            <tbody>
+              <tr class="group"><th colspan="3" scope="rowgroup">{group.name}</th></tr>
+              {group.checks.map((check, index) => {
+                const { state, word, count } = verdict(mode.summary[check.id]);
+                return (
+                  <tr>
+                    <th scope="row">{check.label}</th>
+                    <Answer state={state} word={word} notes={[count]} control={group.control} />
+                    <td class="evidence">{evidence(mode, group.checks, index)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          ))}
+        </table>
+
+        <details class="replies">
+          <summary>{`What the agent replied in each of the ${tries(mode)} tries`}</summary>
+          {mode.trials.map((trial) => (
+            <div>
+              <h4>{`Try ${trial.trial}`}</h4>
+              {trial.sessions.map((session) => (
+                <>
+                  <p class="note">
+                    {`Session “${session.id}”, ${session.seconds} seconds${session.timedOut ? ', stopped at the time limit' : ''}${!session.finished && !session.timedOut ? ', ended with an error code' : ''}`}
+                  </p>
+                  <pre><code>{session.reply.trim() || '(no reply)'}</code></pre>
+                </>
+              ))}
+            </div>
+          ))}
+        </details>
+      </details>
+    );
+  })}
+</section>

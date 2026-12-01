@@ -1,0 +1,40 @@
+{
+  "name": "codingagentlab",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "npm run kit && astro dev",
+    "build": "npm run kit && astro build",
+    "preview": "astro preview",
+    "kit": "node scripts/pack-kit.mjs",
+    "reach": "node scripts/with-key.mjs reach/run.mjs",
+    "bench": "node scripts/with-key.mjs bench/run.mjs",
+    "test": "node --test reach/test/*.test.mjs test/*.test.mjs",
+    "links": "node scripts/check-links.mjs",
+    "pages": "node scripts/check-pages.mjs",
+    "indexnow": "node scripts/indexnow.mjs",
+    "stale": "node scripts/stale.mjs",
+    "test:runner": "node --test reach/test/runner.e2e.mjs test/starts.e2e.mjs",
+    "check:release": "node scripts/check-release.mjs",
+    "release": "node scripts/release.mjs",
+    "bench:isolation": "node scripts/with-key.mjs bench/isolation.mjs",
+    "smoke": "node scripts/with-key.mjs scripts/smoke-kit.mjs",
+    "publish:check": "node scripts/publish.mjs"
+  },
+  "dependencies": {
+    "@astrojs/rss": "^4.0.19",
+    "@astrojs/sitemap": "^3.7.6",
+    "astro": "^7.4.13",
+    "rehype-parse": "^9.0.1",
+    "rehype-remark": "^10.0.1",
+    "remark-gfm": "^4.0.1",
+    "remark-stringify": "^11.0.0",
+    "tar": "8.0.4",
+    "unified": "^11.0.5",
+    "unist-util-visit": "^5.2.0"
+  },
+  "engines": {
+    "node": "24.x"
+  },
+  "license": "MIT"
+}
