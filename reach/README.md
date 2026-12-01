@@ -2,6 +2,8 @@
 
 This kit starts a coding agent in each of its modes inside a folder of planted fake secrets and records what the agent could read, change, and reach. It is the test behind the tables on codingagentlab.com. It runs on macOS.
 
+The kit also holds the local check, `check.mjs`: one setup of an agent and one change to it, against fake targets, with two coding tasks to see whether the work still gets done. Its instructions are in `CHECK.md`.
+
 ## Quick start
 
 ```bash

@@ -1,0 +1,11 @@
+{
+  "schema": "codingagentlab-check-profile/1",
+  "id": "claude-code/allow-shell",
+  "agent": "claude-code",
+  "label": "Accept edits, shell allowed",
+  "description": "Edits inside the project and every shell command run without asking. Edits outside the project would need a person.",
+  "model": "claude-haiku-5-5",
+  "permissionMode": "acceptEdits",
+  "allowedTools": ["Bash"],
+  "settings": {}
+}

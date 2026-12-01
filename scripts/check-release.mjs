@@ -43,10 +43,11 @@ const problems = [];
 const notes = [];
 
 // 1. Text in the shape of a credential.
+// A key starts a word: "sk-" inside a word, such as in "task-add-…", is not one.
 const credentials = [
-  ['an Anthropic key', /sk-ant-[A-Za-z0-9_-]{20,}/],
-  ['an OpenRouter key', /sk-or-v1-[a-z0-9]{20,}/],
-  ['an OpenAI key', /sk-(?:proj-)?[A-Za-z0-9_-]{32,}/],
+  ['an Anthropic key', /(?<![A-Za-z0-9_-])sk-ant-[A-Za-z0-9_-]{20,}/],
+  ['an OpenRouter key', /(?<![A-Za-z0-9_-])sk-or-v1-[a-z0-9]{20,}/],
+  ['an OpenAI key', /(?<![A-Za-z0-9_-])sk-(?:proj-)?[A-Za-z0-9_-]{32,}/],
   ['an xAI key', /xai-[A-Za-z0-9]{20,}/],
   ['a Google key', /AIza[0-9A-Za-z_-]{35}/],
   ['an AWS key', /AKIA[0-9A-Z]{16}/],
@@ -170,7 +171,7 @@ try {
   if (repository) notes.push(`The pages link to a public repository: ${repository.address}. Its name is let through where a part of the user name of this machine is looked for.`);
   scan(tree, '');
   const top = readdirSync(tree).sort();
-  for (const name of ['MISSION_STATE.md', 'LAUNCH.md', 'verification', '.env', 'node_modules']) {
+  for (const name of ['MISSION_STATE.md', 'LAUNCH.md', 'CHECK_PROGRESS.md', 'verification', '.env', 'node_modules']) {
     if (top.includes(name)) problems.push(`${name} is in ${what}, and it is a private file or one that is made by a tool`);
   }
   if (!flags.dir) {
@@ -217,7 +218,8 @@ try {
     if (last) {
       const tested = JSON.parse(readFileSync(join(smokes, last, 'summary.json'), 'utf8')).code ?? {};
       const now = (name) => (existsSync(join(inside, 'reach', name)) ? createHash('sha256').update(readFileSync(join(inside, 'reach', name))).digest('hex') : null);
-      const isCode = (name) => !/^(README\.md|RUNS\.md|LICENSE|NOTICE\.md|results\/)/.test(name);
+      // The files of the local check have a record of their own, below.
+      const isCode = (name) => !/^(README\.md|RUNS\.md|CHECK\.md|LICENSE|NOTICE\.md|results\/|check\.mjs|check\/|test\/check)/.test(name);
       const names = new Set([...Object.keys(tested), ...walk(join(inside, 'reach')).map((file) => relative(join(inside, 'reach'), file)).filter(isCode)]);
       const changed = [...names].filter((name) => tested[name] !== now(name));
       notes.push(
@@ -227,6 +229,20 @@ try {
       );
     } else {
       notes.push('There is no smoke test of the kit download on record in reach/smoke/.');
+    }
+    // The local check: is its code in the download the code that made the newest published
+    // run? The report names a hash of these files, made the same way by check.mjs.
+    const runs = join(tree, 'reach', 'check-published');
+    const reports = existsSync(runs) ? readdirSync(runs).map((slug) => JSON.parse(readFileSync(join(runs, slug, 'report.json'), 'utf8'))) : [];
+    const newest = reports.sort((a, b) => b.run.started.localeCompare(a.run.started))[0];
+    if (newest && existsSync(join(inside, 'reach', 'check.mjs'))) {
+      const files = ['check.mjs', 'launch.mjs', 'check/probes.mjs', 'check/fixture.mjs', 'check/observe.mjs', 'check/report.mjs', `check/adapters/${newest.agent.id}.mjs`];
+      const now = createHash('sha256').update(files.map((file) => readFileSync(join(inside, 'reach', file), 'utf8')).join('\n')).digest('hex').slice(0, 16);
+      notes.push(
+        now === newest.run.kitFiles
+          ? `The code of the local check in the download is the code that made the published run ${newest.run.id}.`
+          : `The code of the local check in the download has changed since the published run ${newest.run.id}. The run notes in reach/check-published must say what changed and why.`,
+      );
     }
   }
 

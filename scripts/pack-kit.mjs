@@ -24,6 +24,11 @@ const parts = [
   'reach/launch.mjs',
   'reach/prompts.mjs',
   'reach/probe.template.sh',
+  // The local check: its command, its probes and profiles, its tasks with their hidden
+  // tests, and the stand-in for the dry run. The known good answers of the tasks stay out.
+  'reach/check.mjs',
+  'reach/CHECK.md',
+  'reach/check',
   'reach/test',
   'reach/results',
   'reach/tools/package.json',

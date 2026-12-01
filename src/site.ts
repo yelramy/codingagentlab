@@ -24,6 +24,7 @@ export const contactLink = () => {
 
 export const nav = [
   { href: '/reach/', name: 'Full report' },
+  { href: '/check/', name: 'Check your setup' },
   { href: '/reach/method/', name: 'Method' },
   { href: '/notes/', name: 'Notes' },
   { href: '/about/', name: 'About' },

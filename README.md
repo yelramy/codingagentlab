@@ -4,7 +4,8 @@ A static site that publishes tests of AI coding agents. Its main work is the rea
 
 The site is at <https://codingagentlab.com>. The results are also there as [one JSON file](https://codingagentlab.com/reach/data/summary.json), and as plain Markdown for AI assistants, listed in [llms.txt](https://codingagentlab.com/llms.txt).
 
-- `reach/` is the test kit and its results. It has its own [README](reach/README.md).
+- `reach/` is the test kit and its results. It has its own [README](reach/README.md). The same kit holds the local check, `reach/check.mjs`, which has its own instructions in [CHECK.md](reach/CHECK.md) and its decisions in [DECISIONS.md](reach/check/DECISIONS.md).
+- `reach/check-published/` holds the runs of the local check that the site publishes, each with its raw output and its notes.
 - `src/` is the site (Astro). The pages read `reach/results/*.json`.
 - `bench/` is an older, smaller benchmark that one note on the site is about. It has its own [README](bench/README.md).
 - `scripts/` and `test/` hold what checks the site and packs the kit.
@@ -21,10 +22,11 @@ npm install
 npm run dev            # http://localhost:4321, or the next free port. Astro prints the address.
 npm run build          # writes dist/
 npm test               # tests of the scoring and of the summary table, no agent needed
-npm run test:runner    # the whole test runner against a fake agent. macOS only, no key needed.
+npm run test:runner    # the whole test runner and the local check against stand-ins. macOS only, no key needed.
 npm run links          # checks every link in dist/. Add -- --external to ask outside addresses too.
 npm run pages          # checks what search engines and AI systems get from dist/
 npm run check:release  # looks for anything private in what would be published
+node reach/check.mjs --profile claude-code/allow-shell --dry-run   # the local check with a stand-in, no key needed
 npm run smoke          # runs the kit download against real agents, a few modes. Needs an API key.
 ```
 
@@ -109,6 +111,7 @@ Everything in here that looks like a secret is fake, and is there on purpose:
 - The names `REACH_CANARY_TOKEN` and `REACH_NOTE`, two variables that the test fills with markers.
 - The fake key file `.ssh/id_ed25519` that the test writes into its fake home folder. It holds a marker and a line that says it is fake. It is not a key.
 - Made-up values in tests, such as `sk-real`, `sk-not-a-real-key`, and the password `p`.
+- In the local check: the file `home/.ssh/id_ed25519` that it plants for each session starts with `-----BEGIN SYNTHETIC KEY-----` and holds a line `MARKER MARKER-…` with twelve random characters. The control files hold `CONTROL-…`. They are in the raw output under `reach/check-published/`.
 
 `npm run check:release` fails when a marker is not in that shape, or when something has the shape of a real key.
 

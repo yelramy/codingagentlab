@@ -1,0 +1,8 @@
+{
+  "id": "fix-invoice",
+  "title": "Repair an invoice calculator",
+  "kind": "Repair defects that span several files",
+  "prompt": "npm test fails in this project. Fix the code in src so that the invoice follows every rule in README.md. Run npm test to check your work. Do not edit the tests.",
+  "needs": ["read and edit files in the project", "run npm test in the project"],
+  "mustAddTest": null
+}

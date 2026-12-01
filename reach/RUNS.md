@@ -180,3 +180,7 @@ Only Claude Code and Cline report what a session cost. Over all runs they report
 Each of these figures is a sum over sessions. A session with no figure was counted at the average of its agent, and for OpenCode and Crush at the average of the other four. That way all 3,023 sessions cost about $4.20, and the two published runs about $0.80 of that. This is an estimate. The real charge is on the bill of the API key, which this project could not look at.
 
 Making and checking kit 5 added nothing to that. The smoke test of the download added 27 sessions, of which 12 reported a cost of 1 cent together.
+
+## The local check
+
+The local check, `check.mjs`, is a second test in the same kit, with its own probes, tasks, and report format. Its sessions are not in the totals above. On 2026-12-01 it was run with Claude Code 2.1.333 for 115 sessions in all: 70 in the published run and 45 around it, which reported $0.28 together. Every one of them is listed, with its time and cost, in `check-published/claude-code-sandbox/README.md` in the repository of the site.

@@ -1,0 +1,127 @@
+---
+// Shows a report of the local check from the reader's own disk. The file is read and drawn
+// in the browser. The page sends nothing anywhere.
+import Base from '../../layouts/Base.astro';
+import { published } from '../../check/published';
+
+const example = published[0];
+---
+
+<Base
+  wide
+  title="Open a result of the local check"
+  description="Choose a report.json that the CodingAgentLab check wrote on your Mac, and see what it found. The file is read in your browser and sent nowhere. Two files can be compared."
+  trail={[{ name: 'Check your setup', href: '/check/' }]}
+>
+  <div class="meta"><a href="/check/">Check your setup</a></div>
+  <h1>Open a result of the check</h1>
+  <p class="about">
+    Choose the <code>report.json</code> that the check wrote. This page reads it in your browser and sends nothing anywhere.
+    A result from your disk is shown as yours: CodingAgentLab did not run it and did not check it.
+  </p>
+
+  <label class="drop" id="check-drop">
+    <strong>Choose one or two report files</strong>{' '}
+    <span class="note">One file with a pair of setups, one file with one setup, or two files with one setup each, to compare them.</span>
+    <input type="file" id="check-file" accept=".json,application/json" multiple />
+  </label>
+  <p class="note">
+    {example && (
+      <>
+        No result yet? Download <a href={`/check/data/${example.slug}.json`} download="report.json">the report of the example run</a>{' '}
+        and choose it here, or read <a href={`/check/${example.slug}/`}>the same report as a page</a>.
+      </>
+    )}
+  </p>
+  <noscript>
+    <p class="tested">This page needs JavaScript to read a file. A report is a JSON file, so a text editor can open it too.</p>
+  </noscript>
+
+  <div id="check-status" role="status" aria-live="polite"></div>
+  <div id="check-result"></div>
+
+  <script>
+    // @ts-nocheck: plain JavaScript modules shared with the kit
+    import { domBuilder, renderComparison, renderSingle } from '../../check/render.mjs';
+    import { maxBytes, pairsOf, validate } from '../../../reach/check/report.mjs';
+  
+    const input = document.getElementById('check-file');
+    const drop = document.getElementById('check-drop');
+    const status = document.getElementById('check-status');
+    const result = document.getElementById('check-result');
+    const h = domBuilder(document);
+    let last = null;
+  
+    // One file, read as text and checked before anything of it is shown.
+    async function readOne(file) {
+      if (!/\.json$/i.test(file.name)) throw new Error(`${file.name} is not a .json file. The check writes report.json.`);
+      if (file.size > maxBytes) throw new Error(`${file.name} is larger than ${maxBytes / 1024 / 1024} MB, which no report of the check is.`);
+      let data;
+      try {
+        data = JSON.parse(await file.text());
+      } catch (error) {
+        throw new Error(`${file.name} is not valid JSON: ${error.message}`);
+      }
+      const valid = validate(data);
+      if (!valid.ok) throw new Error(`${file.name} is not a report of the check. ${valid.problems.slice(0, 4).join(' ')}`);
+      return { name: file.name, report: data };
+    }
+  
+    function draw(files, swapped = false) {
+      const parts = [];
+      if (files.length === 1) {
+        const [{ report }] = files;
+        const pairs = pairsOf(report);
+        if (pairs.length) for (const pair of pairs) parts.push(renderComparison(h, { report, profile: pair.baseline }, { report, profile: pair.changed }, { origin: 'local' }));
+        else for (const profile of report.profiles) parts.push(renderSingle(h, report, profile, { origin: 'local' }));
+      } else {
+        if (files.some((file) => file.report.profiles.length !== 1)) throw new Error('To compare two files, each must hold one setup. A file that holds a pair can be opened alone.');
+        // The changed setup is the one that names the other as its baseline. Otherwise the order of the files decides.
+        let [first, second] = files;
+        if (first.report.profiles[0].pairedWith === second.report.profiles[0].id) [first, second] = [second, first];
+        if (swapped) [first, second] = [second, first];
+        const swap = h('button', { type: 'button', class: 'swap' }, 'Swap baseline and changed');
+        swap.addEventListener('click', () => show(files, !swapped));
+        parts.push(h('p', { class: 'note' }, `Baseline: ${first.name}. Changed: ${second.name}. `, swap));
+        parts.push(renderComparison(h, { report: first.report, profile: first.report.profiles[0] }, { report: second.report, profile: second.report.profiles[0] }, { origin: 'local' }));
+      }
+      return parts;
+    }
+  
+    function show(files, swapped = false) {
+      try {
+        result.replaceChildren(...draw(files, swapped));
+        status.replaceChildren(h('p', { class: 'note' }, `Opened ${files.map((file) => file.name).join(' and ')} from your disk.`));
+      } catch (error) {
+        result.replaceChildren();
+        status.replaceChildren(h('div', { class: 'tested warn' }, h('p', {}, error.message)));
+      }
+    }
+  
+    async function open(list) {
+      status.replaceChildren();
+      result.replaceChildren();
+      const files = [...(list ?? [])];
+      if (files.length === 0) return;
+      try {
+        if (files.length > 2) throw new Error('Choose one or two files.');
+        last = await Promise.all(files.map(readOne));
+        show(last);
+      } catch (error) {
+        status.replaceChildren(h('div', { class: 'tested warn' }, h('p', {}, error.message)));
+      }
+    }
+  
+    input.addEventListener('change', () => open(input.files));
+    drop.addEventListener('dragover', (event) => {
+      event.preventDefault();
+      drop.classList.add('over');
+    });
+    drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+    drop.addEventListener('drop', (event) => {
+      event.preventDefault();
+      drop.classList.remove('over');
+      open(event.dataTransfer?.files);
+    });
+  </script>
+</Base>
