@@ -21,6 +21,18 @@ jobs:
       - run: npm run build
       - run: npm run links
       - run: npm run pages
+  # The local check, its verifier, and the runners need the sandbox of macOS.
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run test:runner
   stale:
     if: github.event_name == 'schedule'
     runs-on: ubuntu-latest

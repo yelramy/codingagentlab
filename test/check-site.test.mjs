@@ -87,7 +87,7 @@ test('two setups from different versions of the agent are not compared', () => {
   assert.match(html, /Version of the agent/);
 });
 
-test('the verifier passes a known good answer, fails an untouched project, a forged one, and notices changed hidden tests', async () => {
+test('the verifier passes a known good answer, fails an untouched project, a forged one, and notices changed hidden tests', { skip: process.platform !== 'darwin' && 'the verifier runs the code in a macOS sandbox' }, async () => {
   for (const id of ['fix-invoice', 'add-slug-limit']) {
     const task = await loadTask(join(root, 'reach/check/tasks', id));
     const project = await mkdtemp(join(tmpdir(), 'check-site-'));

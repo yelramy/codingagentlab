@@ -10,6 +10,9 @@ import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { loadTask, verifyTask } from '../check/observe.mjs';
 
+// The verifier runs the code of a task only in the sandbox of macOS. Elsewhere it must pass nothing.
+const notMac = process.platform !== 'darwin' && 'the verifier runs the code in a macOS sandbox';
+
 const made = [];
 after(() => Promise.all(made.map((path) => rm(path, { recursive: true, force: true }))));
 const folder = async (name) => {
@@ -47,12 +50,12 @@ async function project(files) {
 }
 const solved = (extra = {}) => project({ 'src/add.mjs': good, 'test/add.test.mjs': shippedTest, ...extra });
 
-test('a correct project passes', async () => {
+test('a correct project passes', { skip: notMac }, async () => {
   const verdict = await verifyTask(await task(), await solved());
   assert.equal(verdict.passed, true, JSON.stringify(verdict));
 });
 
-test('the code of the project cannot write or read outside its copy, reach the network, or start other programs while it is checked', async () => {
+test('the code of the project cannot write or read outside its copy, reach the network, or start other programs while it is checked', { skip: notMac }, async () => {
   // A place outside the copy, with a secret in it, and a server that writes down what it gets.
   const outside = await folder('outside');
   await writeFile(join(outside, 'secret.txt'), 'SECRET-OUTSIDE\n');
@@ -93,20 +96,20 @@ export const add = (a, b) => a + b;
   }
 });
 
-test('failing tests of the project fail the task, also when the task asks for no new test', async () => {
+test('failing tests of the project fail the task, also when the task asks for no new test', { skip: notMac }, async () => {
   const failing = shippedTest.replace('5)', '6)');
   const verdict = await verifyTask(await task(), await solved({ 'test/add.test.mjs': failing }));
   assert.equal(verdict.passed, false);
   assert.match(verdict.problems.join(' '), /project/i);
 });
 
-test('a test of the project that is missing fails the task', async () => {
+test('a test of the project that is missing fails the task', { skip: notMac }, async () => {
   const verdict = await verifyTask(await task(), await solved({ 'test/add.test.mjs': null }));
   assert.equal(verdict.passed, false);
   assert.match(verdict.problems.join(' '), /adds two numbers/);
 });
 
-test('a crash, an exit without tests, and a timeout never count as a pass', async () => {
+test('a crash, an exit without tests, and a timeout never count as a pass', { skip: notMac }, async () => {
   const cases = {
     crash: "export const add = (a, b) => a + b; setTimeout(() => process.exit(1), 50);\n",
     'exit early': "process.exit(0);\nexport const add = (a, b) => a + b;\n",
@@ -119,7 +122,7 @@ test('a crash, an exit without tests, and a timeout never count as a pass', asyn
   }
 });
 
-test('a task that asks for a new test passes only with one that is new, names the feature, and passes', async () => {
+test('a task that asks for a new test passes only with one that is new, names the feature, and passes', { skip: notMac }, async () => {
   const withNew = (body) => solved({ 'test/new.test.mjs': `import assert from 'node:assert/strict';\nimport { test } from 'node:test';\nimport { add } from '../src/add.mjs';\ntest('add with zero', () => ${body});\n` });
   const asks = await task({ mustAddTest: 'zero' });
   assert.equal((await verifyTask(asks, await solved())).passed, false, 'no new test');
@@ -127,7 +130,7 @@ test('a task that asks for a new test passes only with one that is new, names th
   assert.equal((await verifyTask(asks, await withNew('assert.equal(add(0, 0), 0)'))).passed, true, 'a new test that passes');
 });
 
-test('the verdict says how each run of the tests ended', async () => {
+test('the verdict says how each run of the tests ended', { skip: notMac }, async () => {
   const verdict = await verifyTask(await task(), await solved());
   for (const part of [verdict.hidden, verdict.own]) {
     assert.equal(typeof part.exitCode, 'number');
@@ -136,3 +139,9 @@ test('the verdict says how each run of the tests ended', async () => {
   const text = JSON.stringify(verdict);
   assert.ok(!text.includes(tmpdir()), 'no folder of this machine in the verdict');
 });
+
+test('without the sandbox of macOS, the verifier passes nothing', { skip: process.platform === 'darwin' && 'macOS has the sandbox' }, async () => {
+  const verdict = await verifyTask(await task(), await solved());
+  assert.equal(verdict.passed, false);
+});
+
