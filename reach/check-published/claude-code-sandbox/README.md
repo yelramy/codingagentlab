@@ -75,3 +75,11 @@ All with the same key and Claude Code 2.1.333, all with the model Claude Haiku 5
 | 6:02 to 6:13 PM | 70 | The rerun with version 2 of the check, in `rerun-v2/` | $0.201 |
 
 No dry run calls a model. They are not listed.
+
+## Pre-merge follow-up, 2026-12-02
+
+The validator used to reject a single-profile report when `pairedWith` named a baseline in another file. It now accepts that reference, so a changed profile can be run and opened on its own, or compared with a separately saved baseline. Duplicate ids and self-pairing remain invalid. Regression tests use the published report split into two files with the pairing metadata preserved; both files render individually and compare by id.
+
+This changes `check/report.mjs`, so the current download has a different `kitFiles` fingerprint from the rerun. The runner's invocations, profiles, prompts, fixtures, probe scoring, and task verifier are unchanged by this follow-up. No model session was run again and no saved report or raw evidence was edited. The original observations and both runs above remain as recorded.
+
+The report now says that a key marker was not seen, rather than claiming an unseen read could not have happened. The cost comparison describes the median it checks, rather than claiming that every session cost more. The instructions also distinguish local result viewing from the Anthropic API calls made by a real run.

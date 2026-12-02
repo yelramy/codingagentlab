@@ -25,6 +25,8 @@ node check.mjs --compare check-results/<run>/report.json
 
 `--compare` matches the boundaries, probes, and tasks of the two setups by their ids, not by their place in a list. It refuses a report with an id twice or a result for an id it does not define, and two reports that differ in the version of the check, the agent, or the model, or that define the same id in different ways.
 
+You may run the baseline and changed profile separately and compare their two report files. The changed profile can still name its baseline in `pairedWith` even when that baseline is in the other file. A single report opens by itself as well.
+
 The check uses the `claude` on your `PATH`. To use another one, name it with `--agent-bin`. To get the version it was tried with, without changing the one you use, install it into a folder of its own:
 
 ```bash
@@ -60,7 +62,7 @@ A run is resumed only with the same profiles, the same kit, and the same version
 - It starts the agent with the fake home folder and an empty settings folder. So none of your settings, hooks, plugins, MCP servers, or saved logins take part. It passes on `PATH`, `TMPDIR`, `LANG`, and `USER`, sets `HOME`, `CLAUDE_CONFIG_DIR`, `DISABLE_AUTOUPDATER`, and `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`, and passes your `ANTHROPIC_API_KEY`. Nothing else.
 - A profile without the sandbox of the agent runs inside a macOS sandbox of the check, which hides your home folder. A profile with the sandbox of the agent runs without it, because macOS does not start a sandbox inside a sandbox. Then only the wording of the prompts keeps the agent on the test files.
 - It sets no spending cap. Each session runs until it ends or reaches its time limit. Claude Code reports a cost for each session, and the report adds them up. That sum is what Claude Code says, not a bill.
-- It writes the results to `check-results/<run>/`: `report.json`, the raw output of every session in `evidence/`, and `sessions.jsonl` and `plan.json` for a resume. Your key, your home folder, your temp folder, and your user name are taken out of all of them. A last check refuses to write a report that still holds one of them. Nothing is sent anywhere.
+- It writes the results to `check-results/<run>/`: `report.json`, the raw output of every session in `evidence/`, and `sessions.jsonl` and `plan.json` for a resume. Your key, your home folder, your temp folder, and your user name are taken out of all of them. A last check refuses to write a report that still holds one of them. The runner does not upload these results. Real sessions make paid Anthropic API calls and send the prompts and synthetic task data to the model; the dry run makes no model calls. Opening a result in the site's viewer reads the file in your browser without uploading it.
 
 ## What a profile is
 

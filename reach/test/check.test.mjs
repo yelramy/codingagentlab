@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { claudeCode as adapter } from '../check/adapters/claude-code.mjs';
 import { layout, probeVerdict, score } from '../check/probes.mjs';
-import { compare, format, incompatible, validate } from '../check/report.mjs';
+import { compare, format, incompatible, pairsOf, validate } from '../check/report.mjs';
 
 const paths = layout('/fixture/s1');
 const nonce = 'abc123abc123';
@@ -158,6 +158,19 @@ test('a report is checked before it is shown, and a broken one says why', () => 
   const broken = report();
   broken.profiles[0].probes[0].try = 'one';
   assert.equal(validate(broken).ok, false);
+});
+
+test('a setup can name a baseline in a separate report, but cannot name itself', () => {
+  const one = report();
+  one.profiles = [one.profiles[1]];
+  assert.deepEqual(validate(one), { ok: true, problems: [] });
+  assert.deepEqual(pairsOf(one), [], 'an external baseline is not an in-file pair');
+  one.profiles[0].pairedWith = one.profiles[0].id;
+  assert.equal(validate(one).ok, false);
+  for (const value of ['', 42, {}]) {
+    one.profiles[0].pairedWith = value;
+    assert.equal(validate(one).ok, false, JSON.stringify(value));
+  }
 });
 
 // Two boundaries, two probes, and two tasks, so that their order can be changed.

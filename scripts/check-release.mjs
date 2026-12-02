@@ -60,11 +60,16 @@ const credentials = [
 // 2. This machine. Found by asking the system, not by writing anything down here.
 const user = userInfo().username;
 const temp = (process.env.TMPDIR ?? tmpdir()).replace(/\/+$/, '');
+// Shared build accounts and shared temp roots are not personal identifiers. Searching for
+// "agent" or "/tmp" as arbitrary substrings would reject ordinary product text and code.
+// The full home path and the checks for personal paths below still apply on these hosts.
+const sharedUser = /^(agent|runner|root|user|nobody)$/.test(user);
+const sharedTemp = /^\/(?:private\/)?(?:var\/)?tmp$/.test(temp);
 const machine = [
-  ['the user name of this machine', user],
+  ['the user name of this machine', sharedUser ? null : user],
   ...user.split('@').filter((part) => part !== user && part.length > 2).map((part) => ['a part of the user name of this machine', part]),
   ['the home folder of this machine', homedir()],
-  ['the temp folder of this machine', temp],
+  ['the temp folder of this machine', sharedTemp ? null : temp],
   ...temp.split('/').filter((part) => part.length > 12).map((part) => ['a part of the temp folder of this machine', part]),
   ['the name of this machine', hostname()],
   ['the name of this machine', hostname().split('.')[0]],
@@ -203,13 +208,16 @@ try {
     execFileSync('sh', ['-c', `mkdir -p "${inside}" && tar -xzf "${packed}" -C "${inside}"`]);
     outside(packed, 'the kit download');
     scan(inside, 'the kit download: ');
-    // The kit must be whole: it lists its modes and passes its own tests on its own.
+    // The kit must be whole: its read-only listing and tests work from the extraction.
+    // The legacy runner refuses even --list outside macOS; the local check's listing is portable.
+    const listing = process.platform === 'darwin' ? 'run.mjs' : 'check.mjs';
     try {
-      execFileSync(process.execPath, ['run.mjs', '--list'], { cwd: join(inside, 'reach'), stdio: 'ignore' });
+      execFileSync(process.execPath, [listing, '--list'], { cwd: join(inside, 'reach'), stdio: 'ignore' });
       execFileSync('sh', ['-c', `"${process.execPath}" --test test/*.test.mjs`], { cwd: join(inside, 'reach'), stdio: 'ignore' });
     } catch {
-      problems.push('the kit download does not run on its own: node run.mjs --list or its tests failed');
+      problems.push(`the kit download does not run on its own: node ${listing} --list or its tests failed`);
     }
+    if (listing === 'check.mjs') notes.push('On this platform the extracted local-check listing was tested; the legacy runner listing requires macOS.');
     notes.push(`The kit download holds ${walk(inside).length} files, all stored as owned by nobody.`);
     // The last smoke test of the download against real agents: is the code in the download
     // still the code that was tested then?

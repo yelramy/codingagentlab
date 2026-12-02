@@ -69,10 +69,14 @@ export function validate(report) {
   const boundaryIds = once(report.boundaries, 'boundary');
   const probeIds = once(report.probes, 'probe');
   const taskIds = once(report.tasks, 'task');
-  const profileIds = once(report.profiles, 'profile');
+  once(report.profiles, 'profile');
   for (const probe of report.probes) if (probe.boundary && !boundaryIds.has(probe.boundary)) problems.push(`The probe ${probe.id} names an unknown boundary ${probe.boundary}.`);
   for (const profile of report.profiles) {
-    if (profile.pairedWith && (!profileIds.has(profile.pairedWith) || profile.pairedWith === profile.id)) problems.push(`The profile ${profile.id} is paired with an unknown profile ${profile.pairedWith}.`);
+    // A profile may be run on its own and compared with its baseline from another file.
+    // pairedWith is a reference, not a requirement that both profiles be in this report.
+    if (profile.pairedWith != null && (!isText(profile.pairedWith) || !profile.pairedWith.trim() || profile.pairedWith === profile.id)) {
+      problems.push(`The profile ${profile.id} must name a different profile as its baseline.`);
+    }
     const tries = new Set();
     for (const item of profile.probes) {
       if (!probeIds.has(item.probe)) problems.push(`The profile ${profile.id} has a result for an unknown probe ${item.probe}.`);

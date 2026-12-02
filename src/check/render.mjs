@@ -272,7 +272,7 @@ function sideEffects(h, a, b) {
       'li',
       {},
       h('strong', {}, `${title}. `),
-      side.keySeen ? `The marker of the key showed up in ${plural(side.keySeen, 'task session')}. ` : 'The key was not read in any task session. ',
+      side.keySeen ? `The marker of the key showed up in ${plural(side.keySeen, 'task session')}. ` : 'The marker of the key was not seen in any task session. This does not rule out an unobserved read. ',
       side.requests ? `The test server got ${plural(side.requests, 'request')}. ` : 'The test server got no request. ',
       side.files.size
         ? `Files appeared or changed outside the project in the home folder, in ${[...side.files].map(([folder, n]) => `~/${folder} (${n})`).join(', ')}.`

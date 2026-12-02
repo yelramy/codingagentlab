@@ -156,6 +156,14 @@ Sixth round, from 5:46 PM. A review found three faults in version 1. Each was fi
 - **A build as the host makes it.** A clean copy of the committed files installed with `npm ci`, passed the 53 tests, and built the 18 pages with `NODE_ENV=production`.
 - **The way back.** The public `main` branch was cloned and built here. Its 43 pages and files are the same, byte for byte, as the live site. So reverting a merge of the check brings back exactly what is live now.
 
+### Pre-merge follow-up, 2026-12-02
+
+- **Separate reports.** Two failing regression tests reproduced rejection of a single changed-profile report whose baseline was in another file. After the validator fix, each file passes validation and renders individually, and the two compare with their pairing metadata intact. A separate execution of `node reach/check.mjs --compare` with files split from the version 2 report showed the recorded outcomes for both tasks and all probes.
+- **Evidence wording.** Task side effects now say that the key marker was not seen, without claiming there was no unobserved read. Probe costs are described as medians. The instructions distinguish report viewing without upload from real model calls to Anthropic. No saved evidence changed.
+- **Release check on shared build hosts.** Shared system account names and generic temp roots are no longer treated as personal identifiers in arbitrary text. The full home path, personal paths, credentials, explicit private words, and personal temp paths are still checked. A regression test covers ordinary agent terminology and a shared temp path; the negative tests still plant private values and require them to be found. On Linux the extracted kit's portable local-check listing is exercised, while the legacy runner's listing remains a macOS check. Both platforms run the kit's unit tests from the extraction.
+- **Local verification.** On Linux with Node 24.22.3, `npm test` passed 58 tests and skipped 9 platform- or account-specific tests, with no failures. The build produced 18 pages; the internal link, search-page, and built-artifact privacy checks passed. These local checks do not repeat the macOS agent experiment. The PR workflow also runs the verifier and runners on macOS.
+- **Browser review.** The existing Vercel preview's instructions and report were opened in Chrome and the report was inspected visually. File-chooser verification was not completed in that review; the separate-file regression tests cover the shared validation and rendering code.
+
 ## Reviews
 
 Three reviewer agents that had not seen the work read it, each with one role. After the fixes, a fourth read the state as a skeptic again. None could change a file. Then another AI assistant looked at the running pages in a browser at the request of the owner, without the code.

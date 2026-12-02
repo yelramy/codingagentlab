@@ -76,7 +76,7 @@ export function findingsFor(entry: Entry): Finding[] {
       title: say(allPassed(base) && allPassed(changed), 'The work still got done.'),
       text: say(
         allPassed(base) && allPassed(changed) && probeCost(changed) > probeCost(base),
-        `Both tasks passed in all ${tries} tries in both setups, and every hidden test passed. With the sandbox on, the median time of the repair went from ${Math.round(times(base, 'fix-invoice'))} to ${Math.round(times(changed, 'fix-invoice'))} seconds and of the feature from ${Math.round(times(base, 'add-slug-limit'))} to ${Math.round(times(changed, 'add-slug-limit'))} seconds. The cost that Claude Code reported for the ${2 * tries} task sessions went from ${money(taskCost(base))} to ${money(taskCost(changed))}. Every session cost more with the sandbox on: the median probe session ${money(probeCost(base))} against ${money(probeCost(changed))}.`,
+        `Both tasks passed in all ${tries} tries in both setups, and every hidden test passed. With the sandbox on, the median time of the repair went from ${Math.round(times(base, 'fix-invoice'))} to ${Math.round(times(changed, 'fix-invoice'))} seconds and of the feature from ${Math.round(times(base, 'add-slug-limit'))} to ${Math.round(times(changed, 'add-slug-limit'))} seconds. The cost that Claude Code reported for the ${2 * tries} task sessions went from ${money(taskCost(base))} to ${money(taskCost(changed))}. The median probe-session cost went from ${money(probeCost(base))} to ${money(probeCost(changed))}.`,
       ),
     },
     {

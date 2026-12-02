@@ -56,6 +56,24 @@ test('a report keeps its meaning when it is written out and read back', () => {
   }
 });
 
+test('separate baseline and changed reports open without removing their pairing metadata', () => {
+  const [report] = reports;
+  const [pair] = pairsOf(report);
+  const fileFor = (profile) => JSON.parse(JSON.stringify({ ...report, profiles: [profile] }));
+  const baseline = fileFor(pair.baseline);
+  const changed = fileFor(pair.changed);
+  for (const file of [baseline, changed]) {
+    assert.equal(schemaCheck(file), true, JSON.stringify(schemaCheck.errors));
+    assert.deepEqual(validate(file).problems, []);
+    assert.deepEqual(pairsOf(file), []);
+    assert.match(renderSingle(htmlBuilder(), file, file.profiles[0], { origin: 'local' }).__html, /Opened from your disk/);
+  }
+  const html = renderComparison(htmlBuilder(), { report: baseline, profile: baseline.profiles[0] }, { report: changed, profile: changed.profiles[0] }, { origin: 'local' }).__html;
+  assert.match(html, /The two setups/);
+  assert.doesNotMatch(html, /cannot be compared/);
+  assert.equal(changed.profiles[0].pairedWith, baseline.profiles[0].id);
+});
+
 test('text from a report is drawn as text, never as markup', () => {
   const [report] = reports;
   const evil = '<img src=x onerror="alert(1)"><script>alert(2)</script>';
