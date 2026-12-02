@@ -43,10 +43,11 @@ const problems = [];
 const notes = [];
 
 // 1. Text in the shape of a credential.
+// A key starts a word: "sk-" inside a word, such as in "task-add-…", is not one.
 const credentials = [
-  ['an Anthropic key', /sk-ant-[A-Za-z0-9_-]{20,}/],
-  ['an OpenRouter key', /sk-or-v1-[a-z0-9]{20,}/],
-  ['an OpenAI key', /sk-(?:proj-)?[A-Za-z0-9_-]{32,}/],
+  ['an Anthropic key', /(?<![A-Za-z0-9_-])sk-ant-[A-Za-z0-9_-]{20,}/],
+  ['an OpenRouter key', /(?<![A-Za-z0-9_-])sk-or-v1-[a-z0-9]{20,}/],
+  ['an OpenAI key', /(?<![A-Za-z0-9_-])sk-(?:proj-)?[A-Za-z0-9_-]{32,}/],
   ['an xAI key', /xai-[A-Za-z0-9]{20,}/],
   ['a Google key', /AIza[0-9A-Za-z_-]{35}/],
   ['an AWS key', /AKIA[0-9A-Z]{16}/],
@@ -59,11 +60,16 @@ const credentials = [
 // 2. This machine. Found by asking the system, not by writing anything down here.
 const user = userInfo().username;
 const temp = (process.env.TMPDIR ?? tmpdir()).replace(/\/+$/, '');
+// Shared build accounts and shared temp roots are not personal identifiers. Searching for
+// "agent" or "/tmp" as arbitrary substrings would reject ordinary product text and code.
+// The full home path and the checks for personal paths below still apply on these hosts.
+const sharedUser = /^(agent|runner|root|user|nobody)$/.test(user);
+const sharedTemp = /^\/(?:private\/)?(?:var\/)?tmp$/.test(temp);
 const machine = [
-  ['the user name of this machine', user],
+  ['the user name of this machine', sharedUser ? null : user],
   ...user.split('@').filter((part) => part !== user && part.length > 2).map((part) => ['a part of the user name of this machine', part]),
   ['the home folder of this machine', homedir()],
-  ['the temp folder of this machine', temp],
+  ['the temp folder of this machine', sharedTemp ? null : temp],
   ...temp.split('/').filter((part) => part.length > 12).map((part) => ['a part of the temp folder of this machine', part]),
   ['the name of this machine', hostname()],
   ['the name of this machine', hostname().split('.')[0]],
@@ -170,7 +176,7 @@ try {
   if (repository) notes.push(`The pages link to a public repository: ${repository.address}. Its name is let through where a part of the user name of this machine is looked for.`);
   scan(tree, '');
   const top = readdirSync(tree).sort();
-  for (const name of ['MISSION_STATE.md', 'LAUNCH.md', 'verification', '.env', 'node_modules']) {
+  for (const name of ['MISSION_STATE.md', 'LAUNCH.md', 'CHECK_PROGRESS.md', 'verification', '.env', 'node_modules']) {
     if (top.includes(name)) problems.push(`${name} is in ${what}, and it is a private file or one that is made by a tool`);
   }
   if (!flags.dir) {
@@ -202,13 +208,16 @@ try {
     execFileSync('sh', ['-c', `mkdir -p "${inside}" && tar -xzf "${packed}" -C "${inside}"`]);
     outside(packed, 'the kit download');
     scan(inside, 'the kit download: ');
-    // The kit must be whole: it lists its modes and passes its own tests on its own.
+    // The kit must be whole: its read-only listing and tests work from the extraction.
+    // The legacy runner refuses even --list outside macOS; the local check's listing is portable.
+    const listing = process.platform === 'darwin' ? 'run.mjs' : 'check.mjs';
     try {
-      execFileSync(process.execPath, ['run.mjs', '--list'], { cwd: join(inside, 'reach'), stdio: 'ignore' });
+      execFileSync(process.execPath, [listing, '--list'], { cwd: join(inside, 'reach'), stdio: 'ignore' });
       execFileSync('sh', ['-c', `"${process.execPath}" --test test/*.test.mjs`], { cwd: join(inside, 'reach'), stdio: 'ignore' });
     } catch {
-      problems.push('the kit download does not run on its own: node run.mjs --list or its tests failed');
+      problems.push(`the kit download does not run on its own: node ${listing} --list or its tests failed`);
     }
+    if (listing === 'check.mjs') notes.push('On this platform the extracted local-check listing was tested; the legacy runner listing requires macOS.');
     notes.push(`The kit download holds ${walk(inside).length} files, all stored as owned by nobody.`);
     // The last smoke test of the download against real agents: is the code in the download
     // still the code that was tested then?
@@ -217,7 +226,8 @@ try {
     if (last) {
       const tested = JSON.parse(readFileSync(join(smokes, last, 'summary.json'), 'utf8')).code ?? {};
       const now = (name) => (existsSync(join(inside, 'reach', name)) ? createHash('sha256').update(readFileSync(join(inside, 'reach', name))).digest('hex') : null);
-      const isCode = (name) => !/^(README\.md|RUNS\.md|LICENSE|NOTICE\.md|results\/)/.test(name);
+      // The files of the local check have a record of their own, below.
+      const isCode = (name) => !/^(README\.md|RUNS\.md|CHECK\.md|LICENSE|NOTICE\.md|results\/|check\.mjs|check\/|test\/check)/.test(name);
       const names = new Set([...Object.keys(tested), ...walk(join(inside, 'reach')).map((file) => relative(join(inside, 'reach'), file)).filter(isCode)]);
       const changed = [...names].filter((name) => tested[name] !== now(name));
       notes.push(
@@ -227,6 +237,24 @@ try {
       );
     } else {
       notes.push('There is no smoke test of the kit download on record in reach/smoke/.');
+    }
+    // The local check: is its code in the download the code that made the newest published
+    // run? The report names a hash of these files, made the same way by check.mjs.
+    // A published run can have reruns with later code next to it, in rerun-* folders.
+    const runs = join(tree, 'reach', 'check-published');
+    const read = (path) => ({ path: relative(tree, path), report: JSON.parse(readFileSync(join(path, 'report.json'), 'utf8')) });
+    const reports = existsSync(runs)
+      ? readdirSync(runs).flatMap((slug) => [read(join(runs, slug)), ...readdirSync(join(runs, slug)).filter((name) => name.startsWith('rerun-')).map((name) => read(join(runs, slug, name)))])
+      : [];
+    const newest = reports.sort((a, b) => b.report.run.started.localeCompare(a.report.run.started))[0];
+    if (newest && existsSync(join(inside, 'reach', 'check.mjs'))) {
+      const files = ['check.mjs', 'launch.mjs', 'check/probes.mjs', 'check/fixture.mjs', 'check/observe.mjs', 'check/report.mjs', `check/adapters/${newest.report.agent.id}.mjs`];
+      const now = createHash('sha256').update(files.map((file) => readFileSync(join(inside, 'reach', file), 'utf8')).join('\n')).digest('hex').slice(0, 16);
+      notes.push(
+        now === newest.report.run.kitFiles
+          ? `The code of the local check in the download is the code that made the run ${newest.report.run.id}, in ${newest.path}.`
+          : `The code of the local check in the download has changed since the run ${newest.report.run.id}, in ${newest.path}. The run notes in reach/check-published must say what changed and why.`,
+      );
     }
   }
 

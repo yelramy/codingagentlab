@@ -8,3 +8,5 @@ bench/logs/
 reach/logs/
 public/reach-kit.tgz
 bench/.check/
+reach/check-runs/
+check-results/

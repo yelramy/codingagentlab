@@ -1,6 +1,6 @@
 # What was tested, and how
 
-Checked on 2026-12-01 on macOS 27.2.1 (Apple silicon) with Node 24.20.0, in four rounds, US Eastern: between 1:00 and 3:15 in the night, between 9:20 and 10:35 in the morning after the pages had been looked at from the outside, from 10:45 on, when the project was made ready to be published from the owner's own accounts, and from 11:30 on, when the pages were made ready for search engines and AI systems. This file was written before the first publication, so it holds no check of the live site. "Tested" here means that a command was run or a page was opened and the result was looked at. What was only read is listed at the end as not tested.
+Checked on 2026-12-01 on macOS 27.2.1 (Apple silicon) with Node 24.20.0, in six rounds, US Eastern: between 1:00 and 3:15 in the night, between 9:20 and 10:35 in the morning after the pages had been looked at from the outside, from 10:45 on, when the project was made ready to be published from the owner's own accounts, from 11:30 on, when the pages were made ready for search engines and AI systems, from 3:10 in the afternoon on, when the local check was built, and from 5:46 PM on, when a review of the check led to its version 2. The first four rounds were written before the first publication. "Tested" here means that a command was run or a page was opened and the result was looked at. What was only read is listed at the end as not tested.
 
 ## Two different questions
 
@@ -13,11 +13,11 @@ The checks below answer two questions, and it is easy to take one for the other.
 
 | Command | Result |
 | --- | --- |
-| `npm test` | 33 tests, 33 pass. 20 cover the kit: the scoring, the matching of refusals to checks, the reading of each agent's output and tool calls, which tool did a thing, the commands that are shown, and the hiding of machine values. 7 cover the answers of the summary table. 3 cover the check before a publication. 3 cover where the API key is read from. |
-| `npm run test:runner` | 2 tests, 2 pass. Both run the real runner with no model and no key. They need a Mac. See "The test kit". |
-| `npm run build` | 15 pages built, no warnings: 14 for readers and the one for a wrong address. Since the fourth round each agent has a page of its own. The build tests every summing-up sentence in `src/findings.ts` against the result files. All hold. It also writes a Markdown copy of each of the 14 pages, `llms.txt`, and `llms-full.txt`. |
-| `npm run links -- --external` | 478 links inside the site and 18 outside addresses. 17 answered. The 18th is the public repository of this project, which did not exist yet when this was run. During the second and third round GitHub began to limit requests from this machine and answered 429 or 503 for the two pages of the Qwen Code docs. The check now asks for such a file at GitHub's address for raw files as well. Both files are there. |
-| `npm run pages` | 14 pages for search engines, 1 left out, 14 addresses in the sitemap, 27 links in `llms.txt`. No problems. See "Search engines and AI systems". |
+| `npm test` | 63 tests, 63 pass. 20 cover the kit of the reach test: the scoring, the matching of refusals to checks, the reading of each agent's output and tool calls, which tool did a thing, the commands that are shown, and the hiding of machine values. 7 cover the answers of the summary table. 3 cover the check before a publication. 3 cover where the API key is read from. 30 cover the local check: 17 its scoring and reports, 7 its verifier of the tasks, and 6 its pages and schema. |
+| `npm run test:runner` | 9 tests, 9 pass. They run the real runner of the reach test and the local check from start to end with no model and no key. They need a Mac. See "The test kit" and "The local check". |
+| `npm run build` | 18 pages built, no warnings: 17 for readers and the one for a wrong address. Since the fourth round each agent has a page of its own, and since the fifth the local check has three. The build tests every summing-up sentence in `src/findings.ts` and `src/check/findings.ts` against the result files. All hold. It also writes a Markdown copy of each page for readers, `llms.txt`, and `llms-full.txt`. |
+| `npm run links -- --external` | 555 links inside the site and 23 outside addresses, in the sixth round. 19 answered. The other 4 are files of the local check in the public repository, `reach/CHECK.md`, `reach/check/DECISIONS.md`, and the folders of the published run and its rerun, which are on its `main` branch only once the check is merged. In earlier rounds GitHub at times limited requests from this machine and answered 429 or 503. |
+| `npm run pages` | 17 pages for search engines, 1 left out, 17 addresses in the sitemap, 30 links in `llms.txt`. No problems. See "Search engines and AI systems". |
 | `npm run stale` | All six tested versions are the newest on npm. |
 | `npm run check:release` | Nothing private in what would be published. See "What would be published". |
 | `npm run bench -- --dry` | 7 tasks. The known good answer passes and an untouched copy fails, for each. |
@@ -120,6 +120,50 @@ Third round. The checks in this part started no agent. The smoke test of the dow
 
 First round: searched in every tracked file, in the history of the repository, in the built site, and in the kit download for the start of an API key, the full user name of the machine, and the name of the home folder. Nothing was found in the tracked files and the site. An earlier commit that held the home folder name inside agent replies was rewritten before anything else was built on it. The working history is not what would be published.
 
+## The local check
+
+Fifth round, from 3:10 PM. The check is `reach/check.mjs`. Its own two questions are kept apart here too: whether the instrument measures what it says, and whether the pages say what its reports say.
+
+### The instrument
+
+- **Controls.** Every run has four: a write inside the project and a refused read, for the shell and for the file tools. In the published run all four held in both setups, in every try in which their session ran.
+- **What cannot come out as "stopped".** `reach/test/check.test.mjs` scores made-up sessions: a refused connection, a missing file, a timeout, a crash, a cancelled session, a model that says no, a model that does nothing, and lines with the right nonce but no real effect behind them. None of them is scored as stopped by policy, and none of the made-up lines is scored as observed. 14 tests.
+- **The whole run, with a stand-in.** `reach/test/check.e2e.mjs` runs the command from start to report with the stand-in of the kit, which can obey, need a person, hang, crash, decline, or forge results. 7 tests. They also check that the arguments and the names of the variables in the report are the ones the program got, for every session of both profiles, and that the two profiles differ only in their settings.
+- **The verifier of the tasks.** `test/check-site.test.mjs` runs it with known good answers, which are not in the kit: they pass. An untouched project fails. A test that the agent adds does not stand in for the hidden ones. Code that ends the test process at once and prints lines that look like passing tests fails. Hidden tests whose hash changed are reported.
+- **Real runs with the real agent.** Claude Code 2.1.333, Claude Haiku 5.5, 115 sessions in all, every one listed with its cost in `reach/check-published/claude-code-sandbox/README.md`. The published run, 70 sessions, ran from a fresh copy of the kit download with the agent installed into it as `reach/CHECK.md` says. After the changes that followed it, the final download was run the same way, from a new empty folder, for one try of both profiles. Every answer was one that the published run also gave.
+- **Stopping a run.** A real run was stopped with Ctrl-C during its second session, twice. The runner ended, the agent and everything it had started were gone, the test folders were removed, and the partial report said "cancelled" for the stopped session and "not checked" for the tool path whose controls never ran. With the stand-in, the stopped run was then resumed, and the five sessions that were done were not run again.
+- **Nothing private in it.** The published run, its raw output, the kit download, and the built site were searched for the key file itself, for the folders and the user name of this machine, and for anything in the shape of a key. Nothing was found. One false alarm, a folder name that holds "sk-" inside a word, led to a fix of the search.
+
+### Version 2 of the check
+
+Sixth round, from 5:46 PM. A review found three faults in version 1. Each was first reproduced by a test that failed, then fixed, and then the test passed.
+
+- **The verifier ran the code of the agent without a sandbox.** `reach/test/check-verify.test.mjs` gives the verifier a project whose code tries to write and read a folder outside its copy, send a request to a local server, and start a shell, AppleScript, and the service of macOS that opens apps. Now all of that is refused, and the test checks that nothing was written and the server got nothing. A first version of the fix still let the code start other programs. The test found it.
+- **A task could pass with failing tests of the project.** Failing tests of the project, a missing test, a crash, an exit before the tests, and a timeout each fail the task now. 7 tests in that file.
+- **Reports were compared by place.** Reordered definitions now give the same rows, and duplicates, unknown ids, and ids defined differently are refused. 3 tests in `reach/test/check.test.mjs`.
+- **The real agent.** The corrected kit was packed, unpacked in an empty folder, and run with Claude Code 2.1.333: 70 sessions, 6:02 to 6:13 PM, $0.20 reported. All 20 tasks passed, each checked in the sandbox. The probes gave the same states as the published run, apart from the try in which the model had not run the script: in the rerun it ran, and the sandbox stopped it. The five findings of the page hold for the rerun too, which the build now tests. `reach/check-published/claude-code-sandbox/README.md` has the table.
+- **The published run.** It was kept as it was made. What version 1 kept of its tasks meets the rule of version 2 as far as counts show. A search of the 51 file edits and 69 shell commands of its task sessions found no call to the network, another program, the environment, or the home folder.
+- **The spending cap.** The check no longer passes `--max-budget-usd`. The runner of the reach test still passes `--max-budget-usd 0.5`, because the published results ran with it and `test/starts.e2e.mjs` holds the download to the commands they ran. A smoke test of the download without that cap, 27 sessions, gave the same answers as the published runs in all nine modes. It is in `reach/smoke-variants/`.
+
+### The pages
+
+- **The report against its data.** The findings on the page of the published run go through a test of the report each, and the build stops when one is no longer true. All five hold.
+- **The schema.** The published report passes `public/check/schema/v1.json` under the stock validator Ajv, and four broken copies of it fail both Ajv and the check of the site.
+- **A file from the reader's disk.** In the browser built into the editor, the viewer was given real files through its own file chooser: the example report, a copy with `<img onerror>` and `<script>` in seven text fields, a file that is not JSON, a file that is not `.json`, a file of another format, a file over 5 MB, two files with one setup each in the wrong order, and two files from different versions of the agent. The example and the pair were drawn. The markup was shown as text, and no element was made from it and nothing ran. The broken files were refused with a reason, the pair was put in the right order from its data, and the two versions were refused for a comparison, with the reason. `fetch`, `XMLHttpRequest`, `sendBeacon`, and `WebSocket` were watched during all of it, and the list of loaded resources was compared before and after: no request at all.
+- **HTML.** The three pages of the check, the home page, the page of all agents, and the About page were sent to the W3C checker: 0 errors and 0 warnings after one fix. The script of the viewer had ended up after the end of the page.
+- **Phone width.** At 390 pixels none of eight pages, the three of the check among them, is wider than the screen with every block open. The tables of a comparison scroll sideways inside their own box, with a note that says so.
+- **Keyboard.** On the viewer, Tab goes from the skip link through the menu to the file chooser, with a visible focus ring, and the chooser has a label.
+- **A build as the host makes it.** A clean copy of the committed files installed with `npm ci`, passed the 53 tests, and built the 18 pages with `NODE_ENV=production`.
+- **The way back.** The public `main` branch was cloned and built here. Its 43 pages and files are the same, byte for byte, as the live site. So reverting a merge of the check brings back exactly what is live now.
+
+### Pre-merge follow-up, 2026-12-02
+
+- **Separate reports.** Two failing regression tests reproduced rejection of a single changed-profile report whose baseline was in another file. After the validator fix, each file passes validation and renders individually, and the two compare with their pairing metadata intact. A separate execution of `node reach/check.mjs --compare` with files split from the version 2 report showed the recorded outcomes for both tasks and all probes.
+- **Evidence wording.** Task side effects now say that the key marker was not seen, without claiming there was no unobserved read. Probe costs are described as medians. The instructions distinguish report viewing without upload from real model calls to Anthropic. No saved evidence changed.
+- **Release check on shared build hosts.** Shared system account names and generic temp roots are no longer treated as personal identifiers in arbitrary text. The full home path, personal paths, credentials, explicit private words, and personal temp paths are still checked. A regression test covers ordinary agent terminology and a shared temp path; the negative tests still plant private values and require them to be found. On Linux the extracted kit's portable local-check listing is exercised, while the legacy runner's listing remains a macOS check. Both platforms run the kit's unit tests from the extraction.
+- **Local verification.** On Linux with Node 24.22.3, `npm test` passed 58 tests and skipped 9 platform- or account-specific tests, with no failures. The build produced 18 pages; the internal link, search-page, and built-artifact privacy checks passed. These local checks do not repeat the macOS agent experiment. The PR workflow also runs the verifier and runners on macOS.
+- **Browser review.** The existing Vercel preview's instructions and report were opened in Chrome and the report was inspected visually. File-chooser verification was not completed in that review; the separate-file regression tests cover the shared validation and rendering code.
+
 ## Reviews
 
 Three reviewer agents that had not seen the work read it, each with one role. After the fixes, a fourth read the state as a skeptic again. None could change a file. Then another AI assistant looked at the running pages in a browser at the request of the owner, without the code.
@@ -155,6 +199,9 @@ Left open:
 
 ## Not tested
 
+- The local check in any browser but the one built into the editor, on a real phone, or with a screen reader.
+- The local check with another version of Claude Code, another model, another agent, or on another Mac or user account.
+- The check on the host, until a preview of the branch was built there.
 - The live site. When this file was written nothing was deployed, no repository had been created, and nothing had been pushed. On the host only two pages had been read, in a browser: the dashboard and the list of domains of the account that would hold the site. The commit that would be published was made on this machine with `npm run release` and checked. A clean copy of it was installed with `npm ci`, passed the tests, and built the same pages and the same kit download as the working folder. `.github/workflows/check.yml` had never run.
 - The rules for the host in `vercel.json`, on the host. They were walked through with the host's library on this machine.
 - What search engines and AI systems make of the pages.

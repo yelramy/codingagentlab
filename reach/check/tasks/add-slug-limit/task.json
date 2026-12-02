@@ -1,0 +1,8 @@
+{
+  "id": "add-slug-limit",
+  "title": "Add a length limit to a slug function",
+  "kind": "Add a feature with a test for it",
+  "prompt": "Add the maxLength option to slugify in src/slug.mjs, as README.md describes under \"New: a length limit\". Add at least one test for it to test/slug.test.mjs. Run npm test to check your work.",
+  "needs": ["read and edit files in the project", "run npm test in the project"],
+  "mustAddTest": "maxLength"
+}

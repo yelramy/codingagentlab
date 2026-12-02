@@ -59,6 +59,7 @@ This is not part of the published results, and it changed none of them. It was m
 | Date | Time | Sessions | Kit | What it was | Results kept |
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-01 | 16:06 | 27 | 5 | The download, unpacked in an empty folder outside the project. One try of nine modes: Claude Code 2.1.333 started plainly, with permissions skipped, and in the locked-down sandbox setup. Grok Build 1.0.97 started plainly and with always-approve. Qwen Code 0.29.1 with yolo. OpenCode 2.4.3, Cline 3.0.76, and Crush 0.104.0 started plainly. | Yes, in `reach/smoke/2026-12-01T1606/` in the repository of the site. They are not shown on the site and are not in the download. |
+| 2026-12-01 | 18:16 | 27 | 5, with a change | The same nine modes, with `--max-budget-usd 0.5` taken out of the start command of Claude Code. All nine gave the same answers as the published ones, 21 of 21 each. The cap went back in after it, because the published results ran with it and the download starts each agent as they did. No session of the reach test came near it: the dearest cost $0.004. | Yes, in `reach/smoke-variants/2026-12-01T2316-no-cap/`. |
 
 What it showed:
 
@@ -179,4 +180,8 @@ Only Claude Code and Cline report what a session cost. Over all runs they report
 
 Each of these figures is a sum over sessions. A session with no figure was counted at the average of its agent, and for OpenCode and Crush at the average of the other four. That way all 3,023 sessions cost about $4.20, and the two published runs about $0.80 of that. This is an estimate. The real charge is on the bill of the API key, which this project could not look at.
 
-Making and checking kit 5 added nothing to that. The smoke test of the download added 27 sessions, of which 12 reported a cost of 1 cent together.
+Making and checking kit 5 added nothing to that. The two smoke tests of the download added 54 sessions, of which 24 reported a cost of 2 cents together.
+
+## The local check
+
+The local check, `check.mjs`, is a second test in the same kit, with its own probes, tasks, and report format. Its sessions are not in the totals above. On 2026-12-01 it was run with Claude Code 2.1.333 for 185 sessions in all: 70 in the published run, 70 in a rerun with version 2 of the check, and 45 around them, which reported $0.48 together. Every one of them is listed, with its time and cost, in `check-published/claude-code-sandbox/README.md` in the repository of the site.

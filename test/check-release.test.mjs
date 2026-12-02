@@ -37,6 +37,16 @@ test('a folder with nothing private in it passes', () => {
   }
 });
 
+test('ordinary agent terms and shared temp paths are not personal identifiers', () => {
+  const folder = fresh();
+  try {
+    writeFileSync(join(folder, 'notes.md'), 'A coding agent checks agents and writes a synthetic fixture under /tmp.\n');
+    assert.equal(check(folder).failed, false);
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+});
+
 test('the address of the public repository is let through, and a part of the user name anywhere else is found', (t) => {
   // A user name such as name@company has parts. On a machine without such a name there is nothing to test.
   const pieces = userInfo().username.split('@');
@@ -75,6 +85,10 @@ test('each kind of private thing is found and named', () => {
     'secret.txt': ['the value is hunter2-hunter2', /secret\.txt holds the contents of a key file/],
     'LAUNCH.md': ['private notes', /LAUNCH\.md is in .* a private file/],
   };
+  // Shared CI/executor identifiers are deliberately not treated as personal information.
+  // The full home path is still planted and must always be detected.
+  if (/^(agent|runner|root|user|nobody)$/.test(user)) delete planted['user.txt'];
+  if (/^\/(?:private\/)?(?:var\/)?tmp$/.test((process.env.TMPDIR ?? tmpdir()).replace(/\/+$/, ''))) delete planted['temp.txt'];
   const folder = fresh();
   const keyFile = join(fresh(), 'key');
   try {

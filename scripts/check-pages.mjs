@@ -98,7 +98,8 @@ for (const page of shown) {
   for (const article of of('Article')) {
     for (const key of ['headline', 'datePublished', 'author', 'image']) if (!article[key]) fail(at, `the article has no ${key}`);
   }
-  if (/^\/reach\/(?!method\/|runs\/)/.test(at) && of('Dataset').length !== 1) fail(at, 'a page of results without a data set in its schema.org data');
+  const results = /^\/reach\/(?!method\/|runs\/)/.test(at) || /^\/check\/(?!open\/)[^/]+\/$/.test(at);
+  if (results && of('Dataset').length !== 1) fail(at, 'a page of results without a data set in its schema.org data');
 }
 if (!left.some((page) => page.file === '404.html')) fail('/404.html', 'the page for a wrong address is missing, or search engines are not told to leave it out');
 for (const page of left) if (page.canonical || page.data.length) fail(page.path, 'a page that search engines leave out has a canonical address or schema.org data');

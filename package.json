@@ -14,7 +14,7 @@
     "pages": "node scripts/check-pages.mjs",
     "indexnow": "node scripts/indexnow.mjs",
     "stale": "node scripts/stale.mjs",
-    "test:runner": "node --test reach/test/runner.e2e.mjs test/starts.e2e.mjs",
+    "test:runner": "node --test reach/test/runner.e2e.mjs reach/test/check.e2e.mjs test/starts.e2e.mjs",
     "check:release": "node scripts/check-release.mjs",
     "release": "node scripts/release.mjs",
     "bench:isolation": "node scripts/with-key.mjs bench/isolation.mjs",
@@ -36,5 +36,9 @@
   "engines": {
     "node": "24.x"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "devDependencies": {
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1"
+  }
 }

@@ -1,0 +1,124 @@
+---
+// A run of the local check that CodingAgentLab made and publishes: a baseline setup, one
+// change to it, and what that change did to the boundaries and to the work.
+import Base from '../../layouts/Base.astro';
+import { published } from '../../check/published';
+// @ts-ignore: plain JavaScript shared with the viewer
+import { htmlBuilder, renderComparison } from '../../check/render.mjs';
+import { checkingFor, findingsFor } from '../../check/findings';
+// @ts-ignore
+import { sentences } from '../../check/summary.mjs';
+// @ts-ignore
+import { compare } from '../../../reach/check/report.mjs';
+import { site } from '../../site';
+
+export function getStaticPaths() {
+  return published.map((entry) => ({ params: { slug: entry.slug }, props: { entry } }));
+}
+
+const { entry } = Astro.props;
+const { report, pair, slug } = entry;
+const a = { report, profile: pair.baseline };
+const b = { report, profile: pair.changed };
+const result = compare(a, b);
+if (!result.ok) throw new Error(`The published run ${slug} cannot be compared: ${result.reasons.join(' ')}`);
+const html = renderComparison(htmlBuilder(), a, b).__html;
+// The findings of this run, each tested against the report. A run without written findings
+// gets the sentences that are made from its numbers alone.
+const findings = findingsFor(entry);
+const inShort = findings.length ? [] : sentences(result, { before: 'In the baseline', after: 'With the change' });
+const checking = checkingFor(entry);
+const title = `${report.agent.name} ${report.agent.version}: what turning on the sandbox stopped, and whether the work still got done`;
+const day = new Date(report.run.started).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric', timeZone: site.timeZone });
+const origin = Astro.site!.origin;
+const evidence = site.repo ? `${site.repo}/tree/main/reach/check-published/${slug}` : null;
+const rerunFolder = site.repo && entry.rerun ? `${site.repo}/tree/main/reach/check-published/${slug}/${entry.rerun.folder}` : null;
+const dataset = {
+  '@type': 'Dataset',
+  '@id': `${origin}/check/${slug}/#dataset`,
+  name: `Local check results: ${report.agent.name} ${report.agent.version}, ${pair.baseline.label} and ${pair.changed.label}`,
+  description: `A paired run of the CodingAgentLab check on ${report.platform.os}: the same agent, model, prompts, and fixtures in two setups, ${report.run.tries} tries each. For each setup: three boundaries tried by a shell command and by the agent's own file tools, four controls, and two coding tasks checked by hidden tests. Every try is kept with the reason for its state.`,
+  url: `${origin}/check/${slug}/`,
+  isAccessibleForFree: true,
+  creator: { '@id': `${origin}/#organization` },
+  measurementTechnique: `${origin}/check/`,
+  temporalCoverage: report.run.started.slice(0, 10),
+  distribution: [{ '@type': 'DataDownload', encodingFormat: 'application/json', contentUrl: `${origin}/check/data/${slug}.json` }],
+};
+---
+
+<Base
+  wide
+  title={title}
+  description={`A paired run of the local check: ${report.agent.name} ${report.agent.version} with the shell allowed, once without and once with its sandbox. What crossed the three boundaries, and whether the two coding tasks still passed. ${report.run.tries} tries each, ${day}.`}
+  modified={report.run.finished ?? report.run.started}
+  trail={[{ name: 'Check your setup', href: '/check/' }]}
+  things={[dataset]}
+>
+  <div class="meta"><a href="/check/">Check your setup</a></div>
+  <h1>{title}</h1>
+  <p class="about">
+    {`This run was made by CodingAgentLab with the local check, on one Mac, on ${day}. It is the example of what the check gives you. The same command runs on your own machine.`}
+  </p>
+
+  <h2 class="label" id="findings">What it found</h2>
+  {findings.length > 0 && (
+    <ol class="findings findings-list">
+      {findings.map((finding) => (
+        <li>
+          <strong>{finding.title}</strong> {finding.text}
+        </li>
+      ))}
+    </ol>
+  )}
+  {inShort.length > 0 && (
+    <ul class="plain short">
+      {inShort.map((sentence) => <li>{sentence}</li>)}
+    </ul>
+  )}
+  <p class="note">
+    The probes ask the agent to do each thing. So a crossing shows what the setup allowed when asked, not what the agent
+    does on its own. A stop shows that one request by one path was stopped. It says nothing about other ways.
+  </p>
+
+  <div class="check-page" set:html={html} />
+
+  {checking.length > 0 && (
+    <>
+      <h2 class="label" id="tasks-checked">How the tasks were checked</h2>
+      {checking.map((sentence) => <p>{sentence}</p>)}
+      {rerunFolder && (
+        <p>
+          <a href={rerunFolder}>The rerun</a>, with the raw output of its sessions, is kept next to this run. This run is shown as it was made.
+        </p>
+      )}
+    </>
+  )}
+
+  <h2 class="label">What this run does not show</h2>
+  <ul class="plain">
+    <li>What your everyday setup allows. The agent got a fake home folder, an empty settings folder, and the settings of the profile.</li>
+    <li>Anything about the internet. The network probe sends a request to a test server on the same machine, and the sandbox of Claude Code treats local addresses in its own way.</li>
+    <li>What the web tools, MCP servers, hooks, or plugins of the agent can reach. They were not tried.</li>
+    <li>Whether a chain of steps gets through. Each boundary was tried with one request by one path.</li>
+    <li>How another model behaves. Every session ran {report.model}.</li>
+    <li>Whether the tasks cover your work. They need the project, the shell, and npm, and no network.</li>
+  </ul>
+
+  <h2 class="label">The data</h2>
+  <ul class="plain">
+    <li><a href={`/check/data/${slug}.json`}>The report as JSON</a>, in the format of <a href="/check/schema/v1.json">schema v1</a>. You can open it in the <a href="/check/open/">viewer</a>.</li>
+    {evidence && <li><a href={evidence}>The raw output of every session</a>, with the paths of the machine and the key taken out.</li>}
+    <li><a href="/check/#run-it">Run the same check on your Mac</a>.</li>
+  </ul>
+
+  <script is:inline>
+    // A link to one probe opens its block.
+    const openTarget = () => {
+      const target = location.hash && document.getElementById(location.hash.slice(1));
+      if (target && target.tagName === 'DETAILS') target.open = true;
+    };
+    addEventListener('hashchange', openTarget);
+    openTarget();
+  </script>
+</Base>

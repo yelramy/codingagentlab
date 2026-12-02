@@ -1,0 +1,12 @@
+{
+  "runId": "202612012038-945c80",
+  "profiles": [
+    "claude-code/allow-shell",
+    "claude-code/allow-shell-sandboxed"
+  ],
+  "dryRun": false,
+  "tries": 5,
+  "minutes": 4,
+  "agentVersion": "2.1.333",
+  "planHash": "0a907b23f66fcd8871a3f65fab2ff8fe30f7e0a229caee59bc9061a693d05ab5"
+}
